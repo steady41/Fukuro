@@ -1,10 +1,9 @@
 package org.koitharu.kotatsu.core.network.webview.adblock
 
-import androidx.collection.ArraySet
 
 class CSSRuleBuilder {
 
-	private val selectors = ArraySet<String>()
+	private val selectors = LinkedHashSet<String>()
 
 	fun add(selector: String) {
 		selectors.add(selector)

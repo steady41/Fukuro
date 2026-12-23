@@ -55,8 +55,7 @@ sealed interface Rule {
 				return true
 			}
 			thirdParty?.let {
-				val isThirdPartyRequest =
-					(url.topPrivateDomain() ?: url.host) != (baseUrl.topPrivateDomain() ?: baseUrl.host)
+				val isThirdPartyRequest = url.registrableDomain() != baseUrl.registrableDomain()
 				if (isThirdPartyRequest != it) {
 					return false
 				}
@@ -66,3 +65,6 @@ sealed interface Rule {
 		}
 	}
 }
+
+private fun HttpUrl.registrableDomain(): String =
+	runCatching { topPrivateDomain() }.getOrNull() ?: host
