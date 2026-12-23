@@ -26,10 +26,10 @@ body:
 
 
     - type: input
-      id: kotatsu-version
+      id: fukuro-version
       attributes:
-          label: Kotatsu version
-          description: You can find your Kotatsu version in **Settings → About**.
+          label: Fukuro version
+          description: You can find your Fukuro version in **Settings → About**.
           placeholder: |
               Example: "3.3"
       validations:
@@ -60,7 +60,7 @@ body:
       attributes:
           label: Acknowledgements
           options:
-              - label: This is not a duplicate of an existing issue. Please look through the list of [open issues](https://github.com/KotatsuApp/Kotatsu/issues) before creating a new one.
+              - label: This is not a duplicate of an existing issue. Please look through the list of [open issues](https://github.com/steady41/Fukuro/issues) before creating a new one.
                 required: true
-              - label: This is not an issue with a specific manga source. Otherwise, you have to open an issue in the [parsers repository](https://github.com/KotatsuApp/kotatsu-parsers/issues/new/choose).
+              - label: This is not an issue with a specific manga source. Otherwise, you have to open an issue in the [parsers repository](https://github.com/steady41/Fukuro-parsers/issues/new/choose).
                 required: true

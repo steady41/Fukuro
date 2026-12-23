@@ -104,11 +104,14 @@ open class BaseApp : Application(), Configuration.Provider {
 		initAcra {
 			buildConfigClass = BuildConfig::class.java
 			reportFormat = StringFormat.JSON
-			httpSender {
-				uri = getString(R.string.url_error_report)
-				basicAuthLogin = getString(R.string.acra_login)
-				basicAuthPassword = getString(R.string.acra_password)
-				httpMethod = HttpSender.Method.POST
+			val errorReportUrl = getString(R.string.url_error_report)
+			if (errorReportUrl.isNotBlank()) {
+				httpSender {
+					uri = errorReportUrl
+					basicAuthLogin = getString(R.string.acra_login)
+					basicAuthPassword = getString(R.string.acra_password)
+					httpMethod = HttpSender.Method.POST
+				}
 			}
 			reportContent = listOf(
 				ReportField.PACKAGE_NAME,

@@ -31,7 +31,7 @@ class TelegramBackupUploader @Inject constructor(
 	private val botToken = context.getString(R.string.tg_backup_bot_token)
 
 	val isAvailable: Boolean
-		get() = botToken.isNotEmpty()
+		get() = botToken.isNotBlank()
 
 	suspend fun uploadBackup(file: File) {
 		val requestBody = file.asRequestBody("application/zip".toMediaTypeOrNull())
@@ -58,6 +58,9 @@ class TelegramBackupUploader @Inject constructor(
 	@CheckResult
 	fun openBotInApp(router: AppRouter): Boolean {
 		val botUsername = context.getString(R.string.tg_backup_bot_name)
+		if (botUsername.isBlank()) {
+			return false
+		}
 		return router.openExternalBrowser("tg://resolve?domain=$botUsername") ||
 			router.openExternalBrowser("https://t.me/$botUsername")
 	}
@@ -88,9 +91,14 @@ class TelegramBackupUploader @Inject constructor(
 		}
 	}
 
-	private fun urlOf(method: String) = HttpUrl.Builder()
-		.scheme("https")
-		.host("api.telegram.org")
-		.addPathSegment("bot$botToken")
-		.addPathSegment(method)
+	private fun urlOf(method: String): HttpUrl.Builder {
+		check(botToken.isNotBlank()) {
+			"Telegram bot token is not set"
+		}
+		return HttpUrl.Builder()
+			.scheme("https")
+			.host("api.telegram.org")
+			.addPathSegment("bot$botToken")
+			.addPathSegment(method)
+	}
 }

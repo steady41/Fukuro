@@ -37,6 +37,9 @@ class DiscordRepository @Inject constructor(
 		if (isMediaProxyUrl(url)) {
 			return url
 		}
+		if (appId.toLongOrNull() == null) {
+			return null
+		}
 		val token = checkNotNull(settings.discordToken) {
 			"Discord token is missing"
 		}

@@ -12,17 +12,26 @@ plugins {
 	// id 'dev.reformator.stacktracedecoroutinator'
 }
 
+def fukuroLocalProperties = new Properties()
+def fukuroLocalPropertiesFile = rootProject.file('local.properties')
+if (fukuroLocalPropertiesFile.exists()) {
+	fukuroLocalProperties.load(new FileInputStream(fukuroLocalPropertiesFile))
+}
+def hasFukuroSigningConfig = ['fukuro_storeFile', 'fukuro_storePassword', 'fukuro_keyAlias', 'fukuro_keyPassword'].every {
+	fukuroLocalProperties.getProperty(it)
+}
+
 android {
 	compileSdk = 36
 	buildToolsVersion = '35.0.0'
 	namespace = 'org.koitharu.kotatsu'
 
 	defaultConfig {
-		applicationId 'org.koitharu.kotatsu'
+		applicationId 'io.github.steady41.fukuro'
 		minSdk = 23
 		targetSdk = 36
-		versionCode = 1033
-		versionName = '9.4.1'
+		versionCode = 2000
+		versionName = '1.0.0'
 		generatedDensities = []
 		testInstrumentationRunner 'org.koitharu.kotatsu.HiltTestRunner'
 		ksp {
@@ -39,11 +48,24 @@ android {
 		}
 		resValue 'string', 'tg_backup_bot_token', localProperties.getProperty('tg_backup_bot_token', '')
 	}
+	signingConfigs {
+		release {
+			if (hasFukuroSigningConfig) {
+				storeFile = rootProject.file(fukuroLocalProperties.getProperty('fukuro_storeFile'))
+				storePassword = fukuroLocalProperties.getProperty('fukuro_storePassword')
+				keyAlias = fukuroLocalProperties.getProperty('fukuro_keyAlias')
+				keyPassword = fukuroLocalProperties.getProperty('fukuro_keyPassword')
+			}
+		}
+	}
 	buildTypes {
 		debug {
 			applicationIdSuffix = '.debug'
 		}
 		release {
+			if (hasFukuroSigningConfig) {
+				signingConfig = signingConfigs.getByName('release')
+			}
 			minifyEnabled true
 			shrinkResources true
 			proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
@@ -119,11 +141,11 @@ dependencies {
 	def parsersVersion = libs.versions.parsers.get()
 	if (System.properties.containsKey('parsersVersionOverride')) {
 		// usage:
-		// -DparsersVersionOverride=$(curl -s https://api.github.com/repos/kotatsuapp/kotatsu-parsers/commits/master -H "Accept: application/vnd.github.sha" | cut -c -10)
+		// -DparsersVersionOverride=$(curl -s https://api.github.com/repos/steady41/Fukuro-parsers/commits/master -H "Accept: application/vnd.github.sha" | cut -c -10)
 		parsersVersion = System.getProperty('parsersVersionOverride')
 	}
 	//noinspection UseTomlInstead
-	implementation("com.github.KotatsuApp:kotatsu-parsers:$parsersVersion") {
+	implementation("com.github.steady41:Fukuro-parsers:$parsersVersion") {
 		exclude group: 'org.json', module: 'json'
 	}
 

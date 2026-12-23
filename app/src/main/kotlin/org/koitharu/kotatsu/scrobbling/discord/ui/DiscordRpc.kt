@@ -168,7 +168,7 @@ class DiscordRpc @Inject constructor(
 			rpc?.let {
 				return@synchronized it
 			}
-			if (settings.isDiscordRpcEnabled) {
+			if (settings.isDiscordRpcEnabled && appId.toLongOrNull() != null) {
 				settings.discordToken?.let { KizzyRPC(it) }
 			} else {
 				null
