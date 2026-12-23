@@ -10,6 +10,11 @@ jobs:
     timeout-minutes: 60
     permissions:
       contents: write
+    env:
+      KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+      STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+      KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+      KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
     steps:
       - uses: actions/checkout@v4
       - name: Set up JDK 17
@@ -19,14 +24,14 @@ jobs:
           java-version: '17'
           cache: gradle
       - name: Decode signing keystore
-        if: ${{ secrets.KEYSTORE_BASE64 != '' }}
+        if: env.KEYSTORE_BASE64 != ''
         run: |
-          echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > "$RUNNER_TEMP/fukuro.jks"
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/fukuro.jks"
           cat >> local.properties <<EOF
           fukuro_storeFile=$RUNNER_TEMP/fukuro.jks
-          fukuro_storePassword=${{ secrets.STORE_PASSWORD }}
-          fukuro_keyAlias=${{ secrets.KEY_ALIAS }}
-          fukuro_keyPassword=${{ secrets.KEY_PASSWORD }}
+          fukuro_storePassword=$STORE_PASSWORD
+          fukuro_keyAlias=$KEY_ALIAS
+          fukuro_keyPassword=$KEY_PASSWORD
           EOF
       - name: Build release APK
         run: ./gradlew assembleRelease --stacktrace
