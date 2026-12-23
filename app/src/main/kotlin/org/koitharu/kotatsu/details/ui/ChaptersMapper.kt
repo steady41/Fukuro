@@ -71,20 +71,49 @@ fun MangaDetails.mapChapters(
 }
 
 fun List<ChapterListItem>.withVolumeHeaders(context: Context): MutableList<ListModel> {
-	var prevVolume = 0
 	val result = ArrayList<ListModel>((size * 1.4).toInt())
-	for (item in this) {
-		val chapter = item.chapter
-		if (chapter.volume != prevVolume) {
-			val text = if (chapter.volume == 0) {
+	val hasMultipleScanlators = asSequence()
+		.mapNotNull { it.chapter.scanlator?.takeIf { scanlator -> scanlator.isNotBlank() } }
+		.distinct()
+		.take(2)
+		.count() > 1
+	var index = 0
+	var prevVolume = 0
+	var prevScanlator: String? = null
+	while (index < size) {
+		val volume = this[index].chapter.volume
+		val scanlator = this[index].chapter.scanlator?.takeIf { it.isNotBlank() }
+		var end = index + 1
+		while (end < size) {
+			val next = this[end].chapter
+			val nextScanlator = next.scanlator?.takeIf { it.isNotBlank() }
+			if (next.volume != volume || (hasMultipleScanlators && nextScanlator != scanlator)) {
+				break
+			}
+			end++
+		}
+		if (volume != prevVolume || (hasMultipleScanlators && scanlator != prevScanlator)) {
+			val volumeText = if (volume == 0) {
 				context.getString(R.string.volume_unknown)
 			} else {
-				context.getString(R.string.volume_, chapter.volume)
+				context.getString(R.string.volume_, volume)
 			}
-			result.add(ListHeader(text))
-			prevVolume = chapter.volume
+			result.add(
+				ListHeader(
+					if (scanlator != null) {
+						"$volumeText · $scanlator"
+					} else {
+						volumeText
+					},
+				),
+			)
+			prevVolume = volume
+			prevScanlator = scanlator
 		}
-		result.add(item)
+		for (i in index until end) {
+			result.add(this[i])
+		}
+		index = end
 	}
 	return result
 }

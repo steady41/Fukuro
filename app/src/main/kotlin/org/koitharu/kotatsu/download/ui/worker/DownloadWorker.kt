@@ -130,7 +130,11 @@ class DownloadWorker @AssistedInject constructor(
 
 	override suspend fun doWork(): Result {
 		setForeground(getForegroundInfo())
-		val manga = mangaDataRepository.findMangaById(task.mangaId, withChapters = true) ?: return Result.failure()
+		val manga = mangaDataRepository.findMangaById(task.mangaId, withChapters = true)
+		if (manga == null) {
+			notificationManager.cancel(id.hashCode())
+			return Result.failure()
+		}
 		publishState(DownloadState(manga = manga, isIndeterminate = true).also { lastPublishedState = it })
 		val downloadedIds = getDoneChapters(manga)
 		return try {
@@ -138,8 +142,19 @@ class DownloadWorker @AssistedInject constructor(
 			if (task.isPaused) {
 				pausingHandle.pause()
 			}
-			withContext(pausingHandle) {
-				downloadMangaImpl(manga, task, downloadedIds)
+			val pausingReceiver = PausingReceiver(id, pausingHandle)
+			ContextCompat.registerReceiver(
+				applicationContext,
+				pausingReceiver,
+				PausingReceiver.createIntentFilter(id),
+				ContextCompat.RECEIVER_NOT_EXPORTED,
+			)
+			try {
+				withContext(pausingHandle) {
+					downloadMangaImpl(manga, task, downloadedIds)
+				}
+			} finally {
+				applicationContext.unregisterReceiver(pausingReceiver)
 			}
 			Result.success(currentState.toWorkData())
 		} catch (_: CancellationException) {
@@ -185,14 +200,7 @@ class DownloadWorker @AssistedInject constructor(
 	) {
 		var manga = subject
 		val chaptersToSkip = excludedIds.toMutableSet()
-		val pausingReceiver = PausingReceiver(id, PausingHandle.current())
 		mangaLock.withLock(manga) {
-			ContextCompat.registerReceiver(
-				applicationContext,
-				pausingReceiver,
-				PausingReceiver.createIntentFilter(id),
-				ContextCompat.RECEIVER_NOT_EXPORTED,
-			)
 			val destination = localMangaRepository.getOutputDir(manga, task.destination)
 			checkNotNull(destination) { applicationContext.getString(R.string.cannot_find_available_storage) }
 			var output: LocalMangaOutput? = null
@@ -295,7 +303,6 @@ class DownloadWorker @AssistedInject constructor(
 				throw e
 			} finally {
 				withContext(NonCancellable) {
-					applicationContext.unregisterReceiver(pausingReceiver)
 					output?.closeQuietly()
 					output?.cleanup()
 					destination.listFiles(TempFileFilter())?.forEach {
@@ -346,9 +353,19 @@ class DownloadWorker @AssistedInject constructor(
 					}
 				} else {
 					countDown--
-					delay(retryDelay)
+					delayRetry(retryDelay)
 				}
 			}
+		}
+	}
+
+	private suspend fun delayRetry(timeout: Long) {
+		var remaining = timeout
+		while (remaining > 0L) {
+			checkIsPaused()
+			val step = remaining.coerceAtMost(PAUSE_CHECK_INTERVAL)
+			delay(step)
+			remaining -= step
 		}
 	}
 
@@ -543,6 +560,17 @@ class DownloadWorker @AssistedInject constructor(
 			workManager.deleteWorks(finishedWorks.mapToSet { it.id })
 		}
 
+		@SuppressLint("RestrictedApi")
+		suspend fun retry(id: UUID) {
+			val spec = workManager.getWorkSpec(id) ?: return
+			if (spec.state != WorkInfo.State.FAILED) {
+				return
+			}
+			val inputData = DownloadTask(spec.input).toData(isPaused = false)
+			workManager.enqueue(createRequest(inputData, spec.constraints)).await()
+			delete(listOf(id))
+		}
+
 		suspend fun updateConstraints(allowMeteredNetwork: Boolean) {
 			val constraints = createConstraints(allowMeteredNetwork)
 			val works = workManager.awaitWorkInfosByTag(TAG)
@@ -566,17 +594,22 @@ class DownloadWorker @AssistedInject constructor(
 			}
 			val requests = tasks.map { (manga, task) ->
 				mangaDataRepository.storeManga(manga, replaceExisting = true)
-				OneTimeWorkRequestBuilder<DownloadWorker>()
-					.setConstraints(createConstraints(task.allowMeteredNetwork))
-					.addTag(TAG)
-					.keepResultsForAtLeast(30, TimeUnit.DAYS)
-					.setBackoffCriteria(BackoffPolicy.LINEAR, 10, TimeUnit.SECONDS)
-					.setInputData(task.toData())
-					.setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
-					.build()
+				createRequest(task.toData(), createConstraints(task.allowMeteredNetwork))
 			}
 			workManager.enqueue(requests).await()
 		}
+
+		private fun createRequest(
+			inputData: Data,
+			constraints: Constraints,
+		) = OneTimeWorkRequestBuilder<DownloadWorker>()
+			.setConstraints(constraints)
+			.addTag(TAG)
+			.keepResultsForAtLeast(30, TimeUnit.DAYS)
+			.setBackoffCriteria(BackoffPolicy.LINEAR, 10, TimeUnit.SECONDS)
+			.setInputData(inputData)
+			.setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
+			.build()
 
 		private fun createConstraints(allowMeteredNetwork: Boolean) = Constraints.Builder()
 			.setRequiredNetworkType(if (allowMeteredNetwork) NetworkType.CONNECTED else NetworkType.UNMETERED)
@@ -589,6 +622,7 @@ class DownloadWorker @AssistedInject constructor(
 		const val MAX_PAGES_PARALLELISM = 4
 		const val DOWNLOAD_ERROR_DELAY = 2_000L
 		const val MAX_RETRY_DELAY = 7_200_000L // 2 hours
+		const val PAUSE_CHECK_INTERVAL = 1_000L
 		const val TAG = "download"
 	}
 }

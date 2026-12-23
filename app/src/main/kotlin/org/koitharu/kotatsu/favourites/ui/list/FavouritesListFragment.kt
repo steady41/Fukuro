@@ -42,8 +42,12 @@ class FavouritesListFragment : MangaListFragment(), PopupMenu.OnMenuItemClickLis
 		val menu = PopupMenu(view?.context ?: return, view)
 		menu.setOnMenuItemClickListener(this)
 		val orders = ListSortOrder.FAVORITES.sortedByOrdinal()
+		val currentOrder = viewModel.sortOrder.value
 		for ((i, item) in orders.withIndex()) {
-			menu.menu.add(Menu.NONE, Menu.NONE, i, item.titleResId)
+			menu.menu.add(Menu.NONE, i + 1, i, item.titleResId).apply {
+				isCheckable = true
+				isChecked = item == currentOrder
+			}
 		}
 		menu.show()
 	}

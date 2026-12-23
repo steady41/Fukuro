@@ -29,7 +29,9 @@ import org.koitharu.kotatsu.backups.data.model.MangaBackup
 import org.koitharu.kotatsu.backups.data.model.ScrobblingBackup
 import org.koitharu.kotatsu.backups.data.model.SourceBackup
 import org.koitharu.kotatsu.backups.data.model.StatisticBackup
+import org.koitharu.kotatsu.backups.domain.BackupFormat
 import org.koitharu.kotatsu.backups.domain.BackupSection
+import org.koitharu.kotatsu.backups.domain.UnsupportedBackupVersionException
 import org.koitharu.kotatsu.core.db.MangaDatabase
 import org.koitharu.kotatsu.core.prefs.AppSettings
 import org.koitharu.kotatsu.core.util.CompositeResult
@@ -158,9 +160,19 @@ class BackupRepository @Inject constructor(
         var result = CompositeResult.EMPTY
         while (entry != null) {
             val section = BackupSection.of(entry)
-            if (section in sections) {
+            if (section == BackupSection.INDEX) {
+                // The index is validated even when it is not among the requested sections
+                val index = input.readJsonArray<BackupIndex>(serializer()).firstOrNull()
+                val version = BackupFormat.versionOf(index)
+                if (!BackupFormat.isSupported(version)) {
+                    progress?.emit(commonProgress)
+                    return result + CompositeResult.failure(
+                        UnsupportedBackupVersionException(version, BackupFormat.CURRENT_VERSION),
+                    )
+                }
+            } else if (section in sections) {
                 result += when (section) {
-                    BackupSection.INDEX -> CompositeResult.EMPTY // useless in our case
+                    BackupSection.INDEX -> CompositeResult.EMPTY // already handled above
                     BackupSection.HISTORY -> input.readJsonArray<HistoryBackup>(serializer()).restoreToDb {
                         upsertManga(it.manga)
                         getHistoryDao().upsert(it.toEntity())

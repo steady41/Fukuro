@@ -62,7 +62,7 @@ class LocalMangaParser(private val uri: Uri) {
 			val mangaInfo = index?.getMangaInfo()
 			if (mangaInfo != null) {
 				val coverEntry: Path? = index.getCoverEntry()?.let { rootPath / it }?.takeIf {
-					fileSystem.exists(it)
+					fileSystem.isRegularFile(it)
 				}
 				mangaInfo.copy(
 					source = LocalMangaSource,
@@ -102,6 +102,7 @@ class LocalMangaParser(private val uri: Uri) {
 						val chapters = fileSystem.listRecursively(rootPath)
 							.mapNotNullTo(HashSet()) { path ->
 								when {
+									path.isHiddenEntry() -> null
 									!fileSystem.isRegularFile(path) -> null
 									path.isImage() -> path.parent
 									hasZipExtension(path.name) -> path
@@ -116,8 +117,8 @@ class LocalMangaParser(private val uri: Uri) {
 							}.toString().removePrefix(Path.DIRECTORY_SEPARATOR)
 							MangaChapter(
 								id = "$i$s".longHashCode(),
-								title = p.userFriendlyName(),
-								number = 0f,
+								title = p.userFriendlyName().ifEmpty { null },
+								number = (i + 1).toFloat(),
 								volume = 0,
 								source = LocalMangaSource,
 								uploadDate = 0L,
@@ -154,7 +155,7 @@ class LocalMangaParser(private val uri: Uri) {
 		chapterUri.resolveFsAndPath().use { (fileSystem, rootPath) ->
 			val index = MangaIndex.read(fileSystem, rootPath / ENTRY_NAME_INDEX)
 			val entries = fileSystem.listRecursively(rootPath)
-				.filter { fileSystem.isRegularFile(it) }
+				.filter { fileSystem.isRegularFile(it) && !it.isHiddenEntry() }
 			if (index != null) {
 				val pattern = index.getChapterNamesPattern(chapter)
 				entries.filter { x -> x.name.substringBefore('.').matches(pattern) }
@@ -194,18 +195,27 @@ class LocalMangaParser(private val uri: Uri) {
 	): Uri? = runCatchingCancellable {
 		val list = list(rootPath)
 		for (file in list.sortedWith(compareBy(AlphanumComparator()) { x -> x.name })) {
+			if (file.isHiddenEntry()) {
+				continue
+			}
 			if (isRegularFile(file)) {
 				if (file.isImage()) {
 					return@runCatchingCancellable uri.child(file, resolve = true)
 				}
 				if (recursive && file.isZip()) {
-					openZip(file).use { zipFs ->
-						zipFs.findFirstImageUri(Path.DIRECTORY_SEPARATOR.toPath())?.let { subUri ->
-							val subPath = subUri.path.orEmpty().removePrefix(uri.path.orEmpty())
-								.replace(REGEX_PARENT_PATH_PREFIX, "")
-							return@runCatchingCancellable uri.child(file, resolve = true)
-								.child(subPath.toPath(), resolve = false)
+					// A corrupted archive must not interrupt the search in the remaining files
+					val subUri = runCatchingCancellable {
+						openZip(file).use { zipFs ->
+							zipFs.findFirstImageUri(Path.DIRECTORY_SEPARATOR.toPath())
 						}
+					}.onFailure {
+						it.printStackTraceDebug()
+					}.getOrNull()
+					if (subUri != null) {
+						val subPath = subUri.path.orEmpty().removePrefix(uri.path.orEmpty())
+							.replace(REGEX_PARENT_PATH_PREFIX, "")
+						return@runCatchingCancellable uri.child(file, resolve = true)
+							.child(subPath.toPath(), resolve = false)
 					}
 				}
 			} else if (recursive && isDirectory(file)) {
@@ -222,6 +232,8 @@ class LocalMangaParser(private val uri: Uri) {
 	}.onFailure { e ->
 		e.printStackTraceDebug()
 	}.getOrNull()
+
+	private fun Path.isHiddenEntry(): Boolean = segments.any { it.startsWith('.') }
 
 	private fun Path.userFriendlyName(): String = name.substringBeforeLast('.')
 		.replace('_', ' ')

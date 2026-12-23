@@ -28,7 +28,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 private const val DOMAIN = "shikimori.one"
-private const val REDIRECT_URI = "kotatsu://shikimori-auth"
+private const val REDIRECT_URI = "fukuro://shikimori-auth"
 private const val BASE_URL = "https://$DOMAIN/"
 private const val MANGA_PAGE_SIZE = 10
 
@@ -42,6 +42,9 @@ class ShikimoriRepository @Inject constructor(
 
 	private val clientId = context.getString(R.string.shikimori_clientId)
 	private val clientSecret = context.getString(R.string.shikimori_clientSecret)
+
+	override val isConfigured: Boolean
+		get() = clientId.isNotBlank() && clientSecret.isNotBlank()
 
 	override val oauthUrl: String
 		get() = "${BASE_URL}oauth/authorize?client_id=$clientId&" +

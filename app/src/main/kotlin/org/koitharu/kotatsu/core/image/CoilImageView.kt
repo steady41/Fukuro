@@ -2,6 +2,7 @@ package org.koitharu.kotatsu.core.image
 
 import android.content.Context
 import android.graphics.drawable.Drawable
+import android.net.Uri
 import android.util.AttributeSet
 import androidx.annotation.AttrRes
 import androidx.annotation.DrawableRes
@@ -33,7 +34,11 @@ import org.koitharu.kotatsu.core.os.NetworkState
 import org.koitharu.kotatsu.core.util.ext.decodeRegion
 import org.koitharu.kotatsu.core.util.ext.getAnimationDuration
 import org.koitharu.kotatsu.core.util.ext.isAnimationsEnabled
+import org.koitharu.kotatsu.core.util.ext.isFileUri
 import org.koitharu.kotatsu.core.util.ext.isNetworkError
+import org.koitharu.kotatsu.core.util.ext.isZipUri
+import org.koitharu.kotatsu.core.util.ext.toUriOrNull
+import org.koitharu.kotatsu.parsers.model.MangaPage
 import java.util.LinkedList
 import javax.inject.Inject
 
@@ -133,6 +138,7 @@ open class CoilImageView @JvmOverloads constructor(
 		networkWaitingJob?.cancel()
 		networkWaitingJob = null
 		CoilUtils.dispose(this)
+		currentRequest?.dispose()
 		currentRequest = null
 		currentImageData = NullRequestData
 		setImageDrawable(null)
@@ -151,8 +157,16 @@ open class CoilImageView @JvmOverloads constructor(
 		}
 		networkWaitingJob?.cancel()
 		networkWaitingJob = null
+		// Cancel the previous request so its result cannot be applied to a recycled view
+		previous?.dispose()
 		currentImageData = request.data
-		return coil.enqueue(request).also { currentRequest = it }
+		val finalRequest = if (request.data.isLocalImageData()) {
+			// Crossfade is only useful for network images, local ones appear instantly
+			request.newBuilder().crossfade(0).build()
+		} else {
+			request
+		}
+		return coil.enqueue(finalRequest).also { currentRequest = it }
 	}
 
 	protected open fun newRequestBuilder() = ImageRequest.Builder(context).apply {
@@ -163,18 +177,7 @@ open class CoilImageView @JvmOverloads constructor(
 			0
 		}
 		crossfade(crossfadeDuration)
-		if (useExistingDrawable) {
-			val previousDrawable = this@CoilImageView.drawable?.asImage()
-			if (previousDrawable != null) {
-				fallback(previousDrawable)
-				placeholder(previousDrawable)
-				error(previousDrawable)
-			} else {
-				setupPlaceholders()
-			}
-		} else {
-			setupPlaceholders()
-		}
+		setupPlaceholders()
 		if (decodeRegion) {
 			decodeRegion(0)
 		}
@@ -190,9 +193,13 @@ open class CoilImageView @JvmOverloads constructor(
 	}
 
 	private fun ImageRequest.Builder.setupPlaceholders() {
-		placeholder(placeholderDrawable?.asImage())
-		error(errorDrawable?.asImage())
-		fallback(fallbackDrawable?.asImage())
+		// Keep the currently displayed image while the new one is loading.
+		// Explicit error/fallback drawables must win over it, otherwise a failed
+		// request would silently keep showing an unrelated (e.g. recycled) image
+		val existingDrawable = if (useExistingDrawable) this@CoilImageView.drawable?.asImage() else null
+		placeholder(existingDrawable ?: placeholderDrawable?.asImage())
+		error(errorDrawable?.asImage() ?: existingDrawable)
+		fallback(fallbackDrawable?.asImage() ?: existingDrawable)
 	}
 
 	private fun ScaleType.toCoilScale(): Scale = if (this == ScaleType.CENTER_CROP) {
@@ -213,4 +220,13 @@ open class CoilImageView @JvmOverloads constructor(
 			}
 		}
 	}
+
+	private fun Any?.isLocalImageData(): Boolean = when (this) {
+		is String -> toUriOrNull()?.isLocalUri() == true
+		is Uri -> isLocalUri()
+		is MangaPage -> url.toUriOrNull()?.isLocalUri() == true
+		else -> false
+	}
+
+	private fun Uri.isLocalUri(): Boolean = isFileUri() || isZipUri()
 }

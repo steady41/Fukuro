@@ -6,4 +6,8 @@ data class SourcesCatalogFilter(
 	val types: Set<ContentType>,
 	val locale: String?,
 	val isNewOnly: Boolean,
-)
+) {
+
+	val isActive: Boolean
+		get() = types.isNotEmpty() || locale != null || isNewOnly
+}

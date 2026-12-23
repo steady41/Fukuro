@@ -25,6 +25,7 @@ import org.koitharu.kotatsu.core.prefs.AppSettings
 import org.koitharu.kotatsu.core.prefs.observeAsStateFlow
 import org.koitharu.kotatsu.core.ui.BaseViewModel
 import org.koitharu.kotatsu.core.ui.util.ReversibleAction
+import org.koitharu.kotatsu.core.ui.widgets.ChipsView
 import org.koitharu.kotatsu.core.util.LocaleStringComparator
 import org.koitharu.kotatsu.core.util.ext.MutableEventFlow
 import org.koitharu.kotatsu.core.util.ext.call
@@ -36,6 +37,7 @@ import org.koitharu.kotatsu.details.domain.DetailsInteractor
 import org.koitharu.kotatsu.details.ui.DetailsActivity
 import org.koitharu.kotatsu.details.ui.DetailsViewModel
 import org.koitharu.kotatsu.details.ui.mapChapters
+import org.koitharu.kotatsu.details.ui.model.ChapterFilter
 import org.koitharu.kotatsu.details.ui.model.ChapterListItem
 import org.koitharu.kotatsu.download.ui.worker.DownloadTask
 import org.koitharu.kotatsu.download.ui.worker.DownloadWorker
@@ -91,6 +93,14 @@ abstract class ChaptersPagesViewModel(
 
 	val isDownloadedOnly = MutableStateFlow(false)
 
+	val chapterFilters = MutableStateFlow<Set<ChapterFilter>>(emptySet())
+
+	/**
+	 * Whether the chapter list shows quick filter chips. Enabled on the details screen only.
+	 */
+	open val isChapterFiltersEnabled: Boolean
+		get() = false
+
 	val newChaptersCount = mangaDetails.flatMapLatest { d ->
 		if (d?.isLocal == false) {
 			interactor.observeNewChapters(d.id)
@@ -142,25 +152,38 @@ abstract class ChaptersPagesViewModel(
 		},
 		isChaptersReversed,
 		chaptersQuery,
-	) { list, reversed, query ->
-		(if (reversed) list.asReversed() else list).filterSearch(query)
+		chapterFilters,
+	) { list, reversed, query, filters ->
+		(if (reversed) list.asReversed() else list)
+			.filterSearch(query)
+			.filterBy(filters)
 	}.stateIn(viewModelScope + Dispatchers.Default, SharingStarted.Eagerly, emptyList())
 
 	val quickFilter = combine(
 		mangaDetails,
 		selectedBranch,
-	) { details, branch ->
+		chapterFilters,
+	) { details, branch, filters ->
+		val result = ArrayList<ChipsView.ChipModel>()
 		val branches = details?.chapters?.toList()?.sortedWithSafe(
 			compareBy(LocaleStringComparator()) { it.first },
 		).orEmpty()
 		if (branches.size > 1) {
-			branches.map {
+			branches.mapTo(result) {
 				val option = ListFilterOption.Branch(titleText = it.first, chaptersCount = it.second.size)
 				option.toChipModel(isChecked = it.first == branch)
 			}
-		} else {
-			emptyList()
 		}
+		if (isChapterFiltersEnabled && details?.chapters?.isNotEmpty() == true) {
+			for (filter in ChapterFilter.entries) {
+				result += ChipsView.ChipModel(
+					titleResId = filter.titleResId,
+					isChecked = filter in filters,
+					data = filter,
+				)
+			}
+		}
+		result
 	}
 
 	init {
@@ -180,6 +203,17 @@ abstract class ChaptersPagesViewModel(
 
 	fun setSelectedBranch(branch: String?) {
 		selectedBranch.value = branch
+	}
+
+	fun toggleChapterFilter(filter: ChapterFilter) {
+		chapterFilters.update { current ->
+			when {
+				filter in current -> current - filter
+				filter == ChapterFilter.UNREAD -> current - ChapterFilter.READ + filter
+				filter == ChapterFilter.READ -> current - ChapterFilter.UNREAD + filter
+				else -> current + filter
+			}
+		}
 	}
 
 	fun performChapterSearch(query: String?) {
@@ -242,6 +276,23 @@ abstract class ChaptersPagesViewModel(
 			return this
 		}
 		return filter { it.contains(query) }
+	}
+
+	private fun List<ChapterListItem>.filterBy(filters: Set<ChapterFilter>): List<ChapterListItem> {
+		if (filters.isEmpty()) {
+			return this
+		}
+		val isLocalManga = mangaDetails.value?.isLocal == true
+		return filter { item ->
+			filters.all { filter ->
+				when (filter) {
+					ChapterFilter.UNREAD -> item.isUnread
+					ChapterFilter.READ -> !item.isUnread
+					ChapterFilter.DOWNLOADED -> item.isDownloaded || isLocalManga
+					ChapterFilter.BOOKMARKED -> item.isBookmarked
+				}
+			}
+		}
 	}
 
 	private suspend fun onDownloadComplete(downloadedManga: LocalManga?) {

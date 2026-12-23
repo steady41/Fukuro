@@ -10,6 +10,7 @@ import kotlinx.coroutines.runInterruptible
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.decodeFromStream
 import org.koitharu.kotatsu.backups.data.model.BackupIndex
+import org.koitharu.kotatsu.backups.domain.BackupFormat
 import org.koitharu.kotatsu.backups.domain.BackupSection
 import org.koitharu.kotatsu.core.nav.AppRouter
 import org.koitharu.kotatsu.core.ui.BaseViewModel
@@ -31,6 +32,10 @@ class RestoreViewModel @Inject constructor(
 
 	val uri = savedStateHandle.get<String>(AppRouter.KEY_FILE)?.toUriOrNull()
 	private val contentResolver = context.contentResolver
+	private val json = Json {
+		ignoreUnknownKeys = true
+		coerceInputValues = true
+	}
 
 	val availableEntries = MutableStateFlow<List<BackupSectionModel>>(emptyList())
 	val backupDate = MutableStateFlow<Date?>(null)
@@ -52,7 +57,11 @@ class RestoreViewModel @Inject constructor(
 					if (s != null) {
 						result.add(s)
 						if (s == BackupSection.INDEX) {
-							backupDate.value = stream.readDate()
+							val index = stream.readIndex()
+							if (index != null) {
+								BackupFormat.requireSupported(index.formatVersion)
+								backupDate.value = Date(index.createdAt)
+							}
 						}
 					}
 					stream.closeEntry()
@@ -103,9 +112,8 @@ class RestoreViewModel @Inject constructor(
 		}
 	}
 
-	private fun InputStream.readDate(): Date? = runCatching {
-		val index = Json.decodeFromStream<List<BackupIndex>>(this)
-		Date(index.single().createdAt)
+	private fun InputStream.readIndex(): BackupIndex? = runCatching {
+		json.decodeFromStream<List<BackupIndex>>(this).single()
 	}.onFailure { e ->
 		e.printStackTraceDebug()
 	}.getOrNull()

@@ -19,10 +19,10 @@ import org.koitharu.kotatsu.core.ui.list.ListSelectionController
 import org.koitharu.kotatsu.core.ui.list.RecyclerScrollKeeper
 import org.koitharu.kotatsu.core.ui.util.MenuInvalidator
 import org.koitharu.kotatsu.core.ui.util.ReversibleActionObserver
+import org.koitharu.kotatsu.core.util.FileSize
 import org.koitharu.kotatsu.core.util.ext.observe
 import org.koitharu.kotatsu.core.util.ext.observeEvent
 import org.koitharu.kotatsu.databinding.ActivityDownloadsBinding
-import org.koitharu.kotatsu.download.ui.worker.DownloadWorker
 import org.koitharu.kotatsu.list.ui.adapter.TypedListSpacingDecoration
 import javax.inject.Inject
 
@@ -33,9 +33,6 @@ class DownloadsActivity : BaseActivity<ActivityDownloadsBinding>(),
 
 	@Inject
 	lateinit var coil: ImageLoader
-
-	@Inject
-	lateinit var scheduler: DownloadWorker.Scheduler
 
 	private val viewModel by viewModels<DownloadsViewModel>()
 	private lateinit var selectionController: ListSelectionController
@@ -66,6 +63,16 @@ class DownloadsActivity : BaseActivity<ActivityDownloadsBinding>(),
 		viewModel.hasActiveWorks.observe(this, menuInvalidator)
 		viewModel.hasPausedWorks.observe(this, menuInvalidator)
 		viewModel.hasCancellableWorks.observe(this, menuInvalidator)
+		viewModel.hasFailedWorks.observe(this, menuInvalidator)
+		viewModel.storageSummary.observe(this) { summary ->
+			supportActionBar?.subtitle = summary?.let {
+				getString(
+					R.string.memory_usage_pattern,
+					"${FileSize.BYTES.format(this, it.used)} ${getString(R.string.saved_manga)}",
+					"${FileSize.BYTES.format(this, it.available)} ${getString(R.string.available)}",
+				)
+			}
+		}
 	}
 
 	override fun onApplyWindowInsets(v: View, insets: WindowInsetsCompat): WindowInsetsCompat {
@@ -111,19 +118,23 @@ class DownloadsActivity : BaseActivity<ActivityDownloadsBinding>(),
 	}
 
 	override fun onPauseClick(item: DownloadItemModel) {
-		scheduler.pause(item.id)
+		viewModel.pause(item.id)
 	}
 
 	override fun onResumeClick(item: DownloadItemModel) {
-		scheduler.resume(item.id)
+		viewModel.resume(item.id)
+	}
+
+	override fun onRetryClick(item: DownloadItemModel) {
+		viewModel.retry(item.id)
 	}
 
 	override fun onSkipClick(item: DownloadItemModel) {
-		scheduler.skip(item.id)
+		viewModel.skip(item.id)
 	}
 
 	override fun onSkipAllClick(item: DownloadItemModel) {
-		scheduler.skipAll(item.id)
+		viewModel.skipAll(item.id)
 	}
 
 	override fun onSelectionChanged(controller: ListSelectionController, count: Int) {
@@ -176,10 +187,10 @@ class DownloadsActivity : BaseActivity<ActivityDownloadsBinding>(),
 
 	override fun onPrepareActionMode(controller: ListSelectionController, mode: ActionMode?, menu: Menu): Boolean {
 		val snapshot = viewModel.snapshot(controller.peekCheckedIds())
-		var canPause = true
-		var canResume = true
-		var canCancel = true
-		var canRemove = true
+		var canPause = snapshot.isNotEmpty()
+		var canResume = canPause
+		var canCancel = canPause
+		var canRemove = canPause
 		for (item in snapshot) {
 			canPause = canPause and item.canPause
 			canResume = canResume and item.canResume

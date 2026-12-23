@@ -10,7 +10,7 @@ import org.koitharu.kotatsu.core.util.ext.getThemeColor
 import org.koitharu.kotatsu.parsers.model.Manga
 import kotlin.math.absoluteValue
 
-object KotatsuColors {
+object FukuroColors {
 
 	@ColorInt
 	@Deprecated("")

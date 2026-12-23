@@ -3,12 +3,14 @@ package org.koitharu.kotatsu.suggestions.ui
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.plus
 import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.core.parser.MangaDataRepository
@@ -42,49 +44,68 @@ class SuggestionsViewModel @Inject constructor(
 	override val listMode = settings.observeAsFlow(AppSettings.KEY_LIST_MODE_SUGGESTIONS) { suggestionsListMode }
 		.stateIn(viewModelScope + Dispatchers.Default, SharingStarted.Eagerly, settings.suggestionsListMode)
 
-	override val content = combine(
-		quickFilter.appliedOptions.combineWithSettings().flatMapLatest { repository.observeAll(0, it) },
-		quickFilter.appliedOptions,
-		observeListModeWithTriggers(),
-	) { list, filters, mode ->
-		when {
-			list.isEmpty() -> if (filters.isEmpty()) {
-				listOf(
-					EmptyState(
-						icon = R.drawable.ic_empty_common,
-						textPrimary = R.string.nothing_found,
-						textSecondary = R.string.text_suggestion_holder,
-						actionStringRes = 0,
-					),
-				)
-			} else {
-				listOfNotNull(
-					quickFilter.filterItem(filters),
-					EmptyState(
-						icon = R.drawable.ic_empty_common,
-						textPrimary = R.string.nothing_found,
-						textSecondary = R.string.text_empty_holder_secondary_filtered,
-						actionStringRes = 0,
-					),
-				)
-			}
+	private val retryTrigger = MutableStateFlow(0)
 
-			else -> buildList(list.size + 1) {
-				quickFilter.filterItem(filters)?.let(::add)
-				mangaListMapper.toListModelList(this, list, mode)
+	private val suggestionsEnabledFlow = settings.observeAsFlow(AppSettings.KEY_SUGGESTIONS) {
+		isSuggestionsEnabled
+	}
+
+	override val content = retryTrigger.flatMapLatest {
+		combine(
+			quickFilter.appliedOptions.combineWithSettings().flatMapLatest { repository.observeAll(0, it) },
+			quickFilter.appliedOptions,
+			observeListModeWithTriggers(),
+			suggestionsEnabledFlow,
+		) { list, filters, mode, suggestionsEnabled ->
+			when {
+				list.isEmpty() -> if (filters.isEmpty()) {
+					listOf(
+						EmptyState(
+							icon = R.drawable.ic_empty_common,
+							textPrimary = R.string.nothing_found,
+							textSecondary = R.string.text_suggestion_holder,
+							actionStringRes = if (suggestionsEnabled) R.string.update else 0,
+						),
+					)
+				} else {
+					listOfNotNull(
+						quickFilter.filterItem(filters),
+						EmptyState(
+							icon = R.drawable.ic_empty_common,
+							textPrimary = R.string.nothing_found,
+							textSecondary = R.string.text_empty_holder_secondary_filtered,
+							actionStringRes = R.string.reset_filter,
+						),
+					)
+				}
+
+				else -> buildList(list.size + 1) {
+					quickFilter.filterItem(filters)?.let(::add)
+					mangaListMapper.toListModelList(this, list, mode)
+				}
 			}
+		}.onStart {
+			loadingCounter.increment()
+		}.catch {
+			emit(listOf(it.toErrorState(canRetry = true)))
+		}.onFirst {
+			loadingCounter.decrement()
 		}
-	}.onStart {
-		loadingCounter.increment()
-	}.onFirst {
-		loadingCounter.decrement()
-	}.catch {
-		emit(listOf(it.toErrorState(canRetry = false)))
 	}.stateIn(viewModelScope + Dispatchers.Default, SharingStarted.Eagerly, listOf(LoadingState))
 
 	override fun onRefresh() = Unit
 
-	override fun onRetry() = Unit
+	override fun onRetry() {
+		retryTrigger.update { it + 1 }
+	}
+
+	fun clearFiltersIfAny(): Boolean {
+		if (quickFilter.appliedOptions.value.isEmpty()) {
+			return false
+		}
+		quickFilter.clearFilter()
+		return true
+	}
 
 	fun updateSuggestions() {
 		launchJob(Dispatchers.Default) {

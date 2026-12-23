@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
 import androidx.core.net.toUri
+import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.scrobbling.common.domain.ScrobblerRepositoryMap
 import org.koitharu.kotatsu.scrobbling.common.domain.model.ScrobblerService
 import org.koitharu.kotatsu.scrobbling.common.domain.model.ScrobblerUser
@@ -13,6 +14,8 @@ import javax.inject.Inject
 class ScrobblerAuthHelper @Inject constructor(
 	private val repositoriesMap: ScrobblerRepositoryMap,
 ) {
+
+	fun isConfigured(scrobbler: ScrobblerService) = repositoriesMap[scrobbler].isConfigured
 
 	fun isAuthorized(scrobbler: ScrobblerService) = repositoriesMap[scrobbler].isAuthorized
 
@@ -25,14 +28,19 @@ class ScrobblerAuthHelper @Inject constructor(
 	}
 
 	@SuppressLint("UnsafeImplicitIntentLaunch")
-	fun startAuth(context: Context, scrobbler: ScrobblerService) = runCatching {
-		if (scrobbler == ScrobblerService.KITSU) {
-			launchKitsuAuth(context)
-		} else {
-			val repository = repositoriesMap[scrobbler]
-			val intent = Intent(Intent.ACTION_VIEW)
-			intent.data = repository.oauthUrl.toUri()
-			context.startActivity(intent)
+	fun startAuth(context: Context, scrobbler: ScrobblerService): Result<Unit> {
+		if (!isConfigured(scrobbler)) {
+			return Result.failure(IllegalStateException(context.getString(R.string.not_available)))
+		}
+		return runCatching {
+			if (scrobbler == ScrobblerService.KITSU) {
+				launchKitsuAuth(context)
+			} else {
+				val repository = repositoriesMap[scrobbler]
+				val intent = Intent(Intent.ACTION_VIEW)
+				intent.data = repository.oauthUrl.toUri()
+				context.startActivity(intent)
+			}
 		}
 	}
 

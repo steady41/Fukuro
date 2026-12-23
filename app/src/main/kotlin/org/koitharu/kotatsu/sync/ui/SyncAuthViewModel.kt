@@ -36,6 +36,9 @@ class SyncAuthViewModel @Inject constructor(
 
 	fun obtainToken(email: String, password: String) {
 		val urlValue = syncURL.value
+		if (urlValue.isBlank()) {
+			return
+		}
 		launchLoadingJob(Dispatchers.Default) {
 			val token = api.authenticate(urlValue, email, password)
 			val result = SyncAuthResult(syncURL.value, email, password, token)

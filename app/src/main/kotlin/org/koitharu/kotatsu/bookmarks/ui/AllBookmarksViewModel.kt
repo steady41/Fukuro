@@ -51,6 +51,9 @@ class AllBookmarksViewModel @Inject constructor(
 		.stateIn(viewModelScope + Dispatchers.Default, SharingStarted.Eagerly, listOf(LoadingState))
 
 	fun removeBookmarks(ids: Set<Long>) {
+		if (ids.isEmpty()) {
+			return
+		}
 		launchJob(Dispatchers.Default) {
 			val handle = repository.removeBookmarks(ids)
 			onActionDone.call(ReversibleAction(R.string.bookmarks_removed, handle))
@@ -67,6 +70,9 @@ class AllBookmarksViewModel @Inject constructor(
 					pageNumber = it.page + 1,
 					page = it.toMangaPage(),
 				)
+			}
+			if (tasks.isEmpty()) {
+				return@launchLoadingJob
 			}
 			val dest = pageSaveHelper.save(tasks)
 			val msg = if (dest.size == 1) R.string.page_saved else R.string.pages_saved

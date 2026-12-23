@@ -18,6 +18,10 @@ import org.koitharu.kotatsu.core.model.FavouriteCategory
 import org.koitharu.kotatsu.core.prefs.AppSettings
 import org.koitharu.kotatsu.core.prefs.observeAsFlow
 import org.koitharu.kotatsu.core.ui.BaseViewModel
+import org.koitharu.kotatsu.core.ui.util.ReversibleAction
+import org.koitharu.kotatsu.core.ui.util.ReversibleHandle
+import org.koitharu.kotatsu.core.util.ext.MutableEventFlow
+import org.koitharu.kotatsu.core.util.ext.call
 import org.koitharu.kotatsu.core.util.ext.requireValue
 import org.koitharu.kotatsu.favourites.domain.FavouritesRepository
 import org.koitharu.kotatsu.favourites.domain.model.Cover
@@ -37,6 +41,8 @@ class FavouritesCategoriesViewModel @Inject constructor(
 	private var commitJob: Job? = null
 	private val isActionsEnabled = MutableStateFlow(true)
 
+	val onActionDone = MutableEventFlow<ReversibleAction>()
+
 	val content = combine(
 		repository.observeCategoriesWithCovers(),
 		observeAllCategories(),
@@ -48,8 +54,12 @@ class FavouritesCategoriesViewModel @Inject constructor(
 		.stateIn(viewModelScope + Dispatchers.Default, SharingStarted.Eagerly, listOf(LoadingState))
 
 	fun deleteCategories(ids: Set<Long>) {
+		if (ids.isEmpty()) {
+			return
+		}
 		launchJob(Dispatchers.Default) {
-			repository.removeCategories(ids)
+			val handle = repository.removeCategories(ids)
+			onActionDone.call(ReversibleAction(R.string.removed_from_favourites, handle))
 		}
 	}
 
@@ -57,17 +67,28 @@ class FavouritesCategoriesViewModel @Inject constructor(
 		settings.isAllFavouritesVisible = isVisible
 	}
 
-	fun isEmpty(): Boolean = content.value.none { it is CategoryListModel }
-
 	fun saveOrder(snapshot: List<ListModel>) {
+		val ids = snapshot.mapNotNullTo(ArrayList(snapshot.size)) {
+			(it as? CategoryListModel)?.category?.id
+		}
+		if (ids.isEmpty()) {
+			return
+		}
+		val previousIds = content.value.mapNotNull { (it as? CategoryListModel)?.category?.id }
+		if (ids == previousIds) {
+			return
+		}
 		val prevJob = commitJob
 		commitJob = launchJob {
 			prevJob?.cancelAndJoin()
-			val ids = snapshot.mapNotNullTo(ArrayList(snapshot.size)) {
-				(it as? CategoryListModel)?.category?.id
-			}
-			if (ids.isNotEmpty()) {
-				repository.reorderCategories(ids)
+			repository.reorderCategories(ids)
+			if (previousIds.isNotEmpty()) {
+				onActionDone.call(
+					ReversibleAction(
+						stringResId = R.string.reorder,
+						handle = ReversibleHandle { repository.reorderCategories(previousIds) },
+					),
+				)
 			}
 		}
 	}
@@ -96,13 +117,13 @@ class FavouritesCategoriesViewModel @Inject constructor(
 		showAll: Boolean,
 		hasActions: Boolean,
 	): List<ListModel> {
-		if (isEmpty()) {
+		if (this.isEmpty()) {
 			return listOf(
 				EmptyState(
 					icon = R.drawable.ic_empty_favourites,
 					textPrimary = R.string.text_empty_holder_primary,
 					textSecondary = R.string.empty_favourite_categories,
-					actionStringRes = 0,
+					actionStringRes = R.string.add_new_category,
 				),
 			)
 		}

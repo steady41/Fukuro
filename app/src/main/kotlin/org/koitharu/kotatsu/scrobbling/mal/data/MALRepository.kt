@@ -26,7 +26,7 @@ import java.security.SecureRandom
 import javax.inject.Inject
 import javax.inject.Singleton
 
-private const val REDIRECT_URI = "kotatsu://mal-auth"
+private const val REDIRECT_URI = "fukuro://mal-auth"
 private const val BASE_WEB_URL = "https://myanimelist.net"
 private const val BASE_API_URL = "https://api.myanimelist.net/v2"
 
@@ -40,6 +40,9 @@ class MALRepository @Inject constructor(
 
 	private val clientId = context.getString(R.string.mal_clientId)
 	private val codeVerifier: String by lazy(::generateCodeVerifier)
+
+	override val isConfigured: Boolean
+		get() = clientId.isNotBlank()
 
 	override val oauthUrl: String
 		get() = "$BASE_WEB_URL/v1/oauth2/authorize?" +

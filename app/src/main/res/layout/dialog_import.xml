@@ -5,7 +5,8 @@
 	android:layout_width="match_parent"
 	android:layout_height="wrap_content"
 	android:orientation="vertical"
-	android:paddingHorizontal="@dimen/grid_spacing_outer"
+	android:paddingStart="@dimen/grid_spacing_outer"
+	android:paddingEnd="@dimen/grid_spacing_outer"
 	android:paddingTop="@dimen/margin_normal">
 
 	<org.koitharu.kotatsu.core.ui.widgets.TwoLinesItemView

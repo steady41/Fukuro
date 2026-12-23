@@ -30,6 +30,7 @@ import org.koitharu.kotatsu.details.ui.pager.ChaptersPagesSheet
 import org.koitharu.kotatsu.details.ui.pager.ChaptersPagesSheet.Companion.TAB_PAGES
 import org.koitharu.kotatsu.reader.ui.ReaderControlDelegate.OnInteractionListener
 import javax.inject.Inject
+import kotlin.math.roundToInt
 import com.google.android.material.R as materialR
 
 @AndroidEntryPoint
@@ -56,6 +57,7 @@ class ReaderActionsView @JvmOverloads constructor(
 	}
 	private var isSliderChanged = false
 	private var isSliderTracking = false
+	private var pagesTotal = 0
 
 	var isSliderEnabled: Boolean
 		get() = binding.slider.isEnabled
@@ -143,10 +145,11 @@ class ReaderActionsView @JvmOverloads constructor(
 
 	override fun onValueChange(slider: Slider, value: Float, fromUser: Boolean) {
 		if (fromUser) {
+			updatePageIndicator(value)
 			if (isSliderTracking) {
 				isSliderChanged = true
 			} else {
-				listener?.switchPageTo(value.toInt())
+				listener?.switchPageTo(value.roundToInt())
 			}
 		}
 	}
@@ -161,8 +164,9 @@ class ReaderActionsView @JvmOverloads constructor(
 	override fun onStopTrackingTouch(slider: Slider) {
 		isSliderTracking = false
 		if (isSliderChanged) {
-			listener?.switchPageTo(slider.value.toInt())
+			listener?.switchPageTo(slider.value.roundToInt())
 		}
+		updatePageIndicator(slider.value)
 	}
 
 	override fun onSharedPreferenceChanged(sharedPreferences: SharedPreferences?, key: String?) {
@@ -175,8 +179,12 @@ class ReaderActionsView @JvmOverloads constructor(
 	}
 
 	fun setSliderValue(value: Int, max: Int) {
-		binding.slider.valueTo = max.toFloat()
-		binding.slider.setValueRounded(value.toFloat())
+		pagesTotal = max + 1
+		binding.slider.valueTo = max.coerceAtLeast(1).toFloat()
+		if (!isSliderTracking) {
+			binding.slider.setValueRounded(value.toFloat())
+			updatePageIndicator(binding.slider.value)
+		}
 	}
 
 	fun setSliderReversed(reversed: Boolean) {
@@ -225,6 +233,11 @@ class ReaderActionsView @JvmOverloads constructor(
 
 	private fun adjustLayoutParams() {
 		val isSliderVisible = binding.slider.isVisible
+		binding.sliderContainer.isVisible = isSliderVisible
+		binding.sliderContainer.updateLayoutParams<LayoutParams> {
+			width = if (isSliderVisible) 0 else LayoutParams.WRAP_CONTENT
+			weight = if (isSliderVisible) 1f else 0f
+		}
 		repeat(childCount) { i ->
 			val child = getChildAt(i)
 			if (child is FrameLayout) {
@@ -234,6 +247,18 @@ class ReaderActionsView @JvmOverloads constructor(
 					weight = if (isSliderVisible) 0f else 1f
 				}
 			}
+		}
+	}
+
+	private fun updatePageIndicator(value: Float) {
+		binding.textPageIndicator.text = if (pagesTotal > 0) {
+			context.getString(
+				R.string.fraction_pattern,
+				value.roundToInt() + 1,
+				pagesTotal,
+			)
+		} else {
+			null
 		}
 	}
 

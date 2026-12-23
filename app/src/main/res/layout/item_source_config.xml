@@ -9,7 +9,8 @@
 	android:gravity="center_vertical"
 	android:minHeight="?listPreferredItemHeightSmall"
 	android:orientation="horizontal"
-	android:paddingVertical="@dimen/margin_small"
+	android:paddingTop="@dimen/margin_small"
+	android:paddingBottom="@dimen/margin_small"
 	android:paddingStart="?listPreferredItemPaddingStart"
 	android:paddingEnd="?listPreferredItemPaddingEnd">
 

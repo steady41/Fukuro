@@ -4,8 +4,8 @@
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:orientation="horizontal"
-    android:paddingHorizontal="@dimen/screen_padding"
+    android:paddingStart="@dimen/screen_padding"
+    android:paddingEnd="@dimen/screen_padding"
     android:paddingTop="@dimen/margin_small">
 
     <AutoCompleteTextView
@@ -25,6 +25,7 @@
         android:layout_centerVertical="true"
         android:layout_gravity="center_vertical|end"
         android:background="?selectableItemBackgroundBorderless"
+        android:contentDescription="@string/suggestions"
         android:paddingBottom="2dp"
         android:scaleType="center"
         android:src="@drawable/ic_expand_more"

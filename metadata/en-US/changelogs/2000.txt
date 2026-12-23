@@ -1,0 +1,7 @@
+1.0.0
+
+- First Fukuro release
+- New app name, icon and branding
+- Own application ID and signing configuration
+- Updated manga source parsers
+- Removed non-essential third-party integrations

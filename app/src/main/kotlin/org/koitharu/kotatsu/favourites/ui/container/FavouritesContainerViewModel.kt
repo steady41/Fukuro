@@ -73,7 +73,8 @@ class FavouritesContainerViewModel @Inject constructor(
 
 	fun deleteCategory(categoryId: Long) {
 		launchJob(Dispatchers.Default) {
-			favouritesRepository.removeCategories(setOf(categoryId))
+			val handle = favouritesRepository.removeCategories(setOf(categoryId))
+			onActionDone.call(ReversibleAction(R.string.removed_from_favourites, handle))
 		}
 	}
 

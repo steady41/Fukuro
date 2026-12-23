@@ -30,6 +30,9 @@ class PeriodicalBackupSettingsViewModel @Inject constructor(
 	val isTelegramAvailable
 		get() = telegramUploader.isAvailable
 
+	val isTelegramBotLinkAvailable: Boolean
+		get() = appContext.getString(R.string.tg_backup_bot_name).isNotBlank()
+
 	val lastBackupDate = MutableStateFlow<Date?>(null)
 	val backupsDirectory = MutableStateFlow<String?>("")
 	val isTelegramCheckLoading = MutableStateFlow(false)

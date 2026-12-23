@@ -32,13 +32,24 @@ class RulesList {
 		val list = if (isWhitelist) allowRules else blockRules
 
 		when {
+			isEmpty() -> {
+				// Empty line, do nothing
+			}
+
 			startsWith('!') || startsWith('[') -> {
 				// Comment, do nothing
 			}
 
 			startsWith("||") -> {
 				// domain
-				list += Rule.Domain(substring(2).substringBefore('^').trim()).withModifiers(modifiers)
+				val body = substring(2).substringBefore('^').trim()
+				val pathIndex = body.indexOf('/')
+				val rule = if (pathIndex >= 0) {
+					Rule.Domain(body.substring(0, pathIndex), body.substring(pathIndex))
+				} else {
+					Rule.Domain(body)
+				}
+				list += rule.withModifiers(modifiers)
 			}
 
 			startsWith('|') -> {
@@ -52,8 +63,8 @@ class RulesList {
 				substring(2).substringBefore('^').trim().addImpl(!isWhitelist, modifiers)
 			}
 
-			startsWith("##") -> {
-				// TODO css rules
+			startsWith("##") || contains("##") || contains("#@#") -> {
+				// Element hiding rules are not supported
 			}
 
 			else -> {

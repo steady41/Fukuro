@@ -9,6 +9,7 @@ import android.widget.RemoteViews
 import androidx.core.app.PendingIntentCompat
 import androidx.core.net.toUri
 import org.koitharu.kotatsu.R
+import org.koitharu.kotatsu.core.nav.AppRouter
 import org.koitharu.kotatsu.core.nav.ReaderIntent
 import org.koitharu.kotatsu.core.prefs.AppWidgetConfig
 import org.koitharu.kotatsu.core.ui.BaseAppWidgetProvider
@@ -36,6 +37,15 @@ class RecentWidgetProvider : BaseAppWidgetProvider() {
 		adapter.putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, config.widgetId)
 		adapter.data = adapter.toUri(Intent.URI_INTENT_SCHEME).toUri()
 		views.setRemoteAdapter(R.id.stackView, adapter)
+		val homeIntent = PendingIntentCompat.getActivity(
+			context,
+			1,
+			AppRouter.homeIntent(context),
+			PendingIntent.FLAG_UPDATE_CURRENT,
+			false,
+		)
+		views.setOnClickPendingIntent(R.id.widget_root, homeIntent)
+		views.setOnClickPendingIntent(R.id.textView_holder, homeIntent)
 		val intent = Intent(context, ReaderActivity::class.java)
 		intent.action = ReaderIntent.ACTION_MANGA_READ
 		views.setPendingIntentTemplate(

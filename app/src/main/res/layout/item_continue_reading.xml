@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout
+	xmlns:android="http://schemas.android.com/apk/res/android"
+	xmlns:app="http://schemas.android.com/apk/res-auto"
+	xmlns:tools="http://schemas.android.com/tools"
+	android:layout_width="104dp"
+	android:layout_height="wrap_content"
+	android:background="@drawable/custom_selectable_item_background"
+	android:clipChildren="false"
+	android:orientation="vertical"
+	android:padding="4dp">
+
+	<org.koitharu.kotatsu.image.ui.CoverImageView
+		android:id="@+id/imageView_cover"
+		android:layout_width="match_parent"
+		android:layout_height="wrap_content"
+		android:background="?colorSurfaceContainer"
+		app:allowRgb565="true"
+		app:shapeAppearanceOverlay="@style/ShapeAppearanceOverlay.Fukuro.Cover.Medium"
+		tools:ignore="ContentDescription"
+		tools:src="@tools:sample/backgrounds/scenic[5]" />
+
+	<TextView
+		android:id="@+id/textView_title"
+		android:layout_width="match_parent"
+		android:layout_height="wrap_content"
+		android:layout_marginTop="6dp"
+		android:elegantTextHeight="false"
+		android:ellipsize="end"
+		android:lines="2"
+		android:textAppearance="?attr/textAppearanceLabelMedium"
+		android:textColor="?android:attr/textColorPrimary"
+		tools:text="@tools:sample/lorem" />
+
+	<TextView
+		android:id="@+id/textView_progress"
+		android:layout_width="match_parent"
+		android:layout_height="wrap_content"
+		android:layout_marginTop="2dp"
+		android:ellipsize="end"
+		android:singleLine="true"
+		android:textAppearance="?attr/textAppearanceLabelSmall"
+		android:textColor="?attr/colorOnSurfaceVariant"
+		tools:text="Chapter 12 of 40" />
+
+	<com.google.android.material.progressindicator.LinearProgressIndicator
+		android:id="@+id/progressIndicator"
+		android:layout_width="match_parent"
+		android:layout_height="wrap_content"
+		android:layout_marginTop="4dp"
+		app:trackColor="?attr/colorSurfaceContainerHighest"
+		app:trackCornerRadius="2dp"
+		app:trackThickness="3dp" />
+
+</LinearLayout>

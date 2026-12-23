@@ -85,7 +85,6 @@ import org.koitharu.kotatsu.suggestions.domain.TagsBlacklist
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import kotlin.math.pow
-import kotlin.random.Random
 import androidx.appcompat.R as appcompatR
 
 @HiltWorker
@@ -211,15 +210,17 @@ class SuggestionsWorker @AssistedInject constructor(
 					relevance = computeRelevance(manga.tags, tags),
 				)
 			}.toList()
-			.sortedBy { it.relevance }
+			.distinctBy { it.manga.id }
+			.sortedByDescending { it.relevance }
 			.take(MAX_RESULTS)
 		suggestionRepository.replace(suggestions)
 		if (appSettings.isSuggestionsNotificationAvailable
 			&& applicationContext.checkNotificationPermission(MANGA_CHANNEL_ID)
 		) {
+			val candidates = suggestions.take(maxOf(1, suggestions.size / 3))
 			for (i in 0..3) {
 				try {
-					val manga = suggestions[Random.nextInt(0, suggestions.size / 3)]
+					val manga = candidates.randomOrNull() ?: break
 					val details = mangaRepositoryFactory.create(manga.manga.source)
 						.getDetails(manga.manga)
 					if (details.chapters.isNullOrEmpty()) {
@@ -387,6 +388,9 @@ class SuggestionsWorker @AssistedInject constructor(
 	@FloatRange(from = 0.0, to = 1.0)
 	private fun computeRelevance(mangaTags: Set<MangaTag>, allTags: List<String>): Float {
 		val maxWeight = (allTags.size + allTags.size + 1 - mangaTags.size) * mangaTags.size / 2.0
+		if (maxWeight <= 0.0) {
+			return 0f
+		}
 		val weight = mangaTags.sumOf { tag ->
 			val index = allTags.inexactIndexOf(tag.title, TAG_EQ_THRESHOLD)
 			if (index < 0) 0 else allTags.size - index

@@ -9,7 +9,7 @@ import androidx.fragment.app.strictmode.FragmentStrictMode
 import leakcanary.LeakCanary
 import org.koitharu.kotatsu.core.BaseApp
 
-class KotatsuApp : BaseApp() {
+class FukuroApp : BaseApp() {
 
 	var isLeakCanaryEnabled: Boolean
 		get() = getDebugPreferences(this).getBoolean(KEY_LEAK_CANARY, true)

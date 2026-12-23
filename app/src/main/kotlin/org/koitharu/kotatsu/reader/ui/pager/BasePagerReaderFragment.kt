@@ -73,18 +73,18 @@ abstract class BasePagerReaderFragment : BaseReaderFragment<FragmentReaderPagerB
 			adapter = readerAdapter
 		}
 
-		viewModel.pageAnimation.observe(viewLifecycleOwner) {
-			val transformer = when (it) {
-				ReaderAnimation.NONE -> NoAnimPageTransformer(binding.pager.orientation)
+		viewModel.pageAnimation.observe(viewLifecycleOwner) { animation ->
+			val pager = binding.pager
+			val transformer = when (animation) {
+				ReaderAnimation.NONE -> NoAnimPageTransformer(pager.orientation)
 				ReaderAnimation.DEFAULT -> null
 				ReaderAnimation.ADVANCED -> onCreateAdvancedTransformer()
 			}
-			binding.pager.setPageTransformer(transformer)
-			if (transformer == null) {
-				binding.pager.recyclerView?.children?.forEach { view ->
-					view.resetTransformations()
-				}
+			// Drop transformations left over from the previous animation before applying the new one
+			pager.recyclerView?.children?.forEach { view ->
+				view.resetTransformations()
 			}
+			pager.setPageTransformer(transformer)
 		}
 	}
 

@@ -5,6 +5,7 @@ import androidx.room.withTransaction
 import dagger.Reusable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.onStart
 import org.koitharu.kotatsu.core.db.MangaDatabase
 import org.koitharu.kotatsu.core.db.entity.toManga
@@ -122,6 +123,24 @@ class TrackingRepository @Inject constructor(
 
 	suspend fun markAsRead(trackLogId: Long) = db.getTrackLogsDao().markAsRead(trackLogId)
 
+	suspend fun markAllAsRead(mangaId: Long) {
+		markLogsAsRead(setOf(mangaId))
+	}
+
+	private suspend fun markLogsAsRead(mangaIds: Set<Long>) {
+		if (mangaIds.isEmpty()) {
+			return
+		}
+		val dao = db.getTrackLogsDao()
+		// No dedicated query in the DAO, so read the (trimmed) log once and clear matching entries
+		val logs = dao.observeAll(limit = 0, filterOptions = emptySet()).first()
+		for (log in logs) {
+			if (log.trackLog.isUnread && log.trackLog.mangaId in mangaIds) {
+				dao.markAsRead(log.trackLog.id)
+			}
+		}
+	}
+
 	suspend fun gc() = db.withTransaction {
 		db.getTracksDao().gc()
 		db.getTrackLogsDao().run {
@@ -157,6 +176,7 @@ class TrackingRepository @Inject constructor(
 				}
 			}
 		}
+		markLogsAsRead(ids.toSet())
 	}
 
 	suspend fun mergeWith(tracking: MangaTracking) {

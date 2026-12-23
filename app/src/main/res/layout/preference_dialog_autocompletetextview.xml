@@ -19,9 +19,7 @@
 			android:layout_width="match_parent"
 			android:layout_height="wrap_content"
 			android:layout_marginStart="24dp"
-			android:layout_marginLeft="24dp"
 			android:layout_marginEnd="24dp"
-			android:layout_marginRight="24dp"
 			android:layout_marginBottom="48dp"
 			android:labelFor="@android:id/edit"
 			android:textColor="?android:attr/textColorSecondary"
@@ -31,9 +29,7 @@
 			android:layout_width="match_parent"
 			android:layout_height="wrap_content"
 			android:layout_marginStart="20dp"
-			android:layout_marginLeft="20dp"
-			android:layout_marginEnd="20dp"
-			android:layout_marginRight="20dp">
+			android:layout_marginEnd="20dp">
 
 			<AutoCompleteTextView
 				android:id="@android:id/edit"
@@ -48,6 +44,7 @@
 				android:layout_height="48dp"
 				android:layout_gravity="center_vertical|end"
 				android:background="?selectableItemBackgroundBorderless"
+				android:contentDescription="@string/suggestions"
 				android:paddingBottom="2dp"
 				android:scaleType="center"
 				android:src="@drawable/ic_expand_more"

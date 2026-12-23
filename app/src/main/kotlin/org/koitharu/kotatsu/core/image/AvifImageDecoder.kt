@@ -11,6 +11,7 @@ import coil3.decode.Decoder
 import coil3.decode.ImageSource
 import coil3.fetch.SourceFetchResult
 import coil3.request.Options
+import coil3.request.allowRgb565
 import coil3.request.maxBitmapSize
 import coil3.util.component1
 import coil3.util.component2
@@ -32,10 +33,11 @@ class AvifImageDecoder(
 			message = "Requested to decode byte buffer which cannot be handled by AvifDecoder",
 		)
 		try {
-			val config = if (decoder.depth == 8 || decoder.alphaPresent) {
-				Bitmap.Config.ARGB_8888
-			} else {
-				Bitmap.Config.RGB_565
+			val config = when {
+				decoder.alphaPresent -> Bitmap.Config.ARGB_8888
+				options.allowRgb565 -> Bitmap.Config.RGB_565
+				decoder.depth == 8 -> Bitmap.Config.ARGB_8888
+				else -> Bitmap.Config.RGB_565
 			}
 			val bitmap = createBitmap(decoder.width, decoder.height, config)
 			val result = decoder.nextFrame(bitmap)
@@ -55,7 +57,7 @@ class AvifImageDecoder(
 				scale = options.scale,
 				maxSize = options.maxBitmapSize,
 			)
-			if (dstWidth < bitmap.width || dstHeight < bitmap.height) {
+			if (dstWidth in 1 until bitmap.width || dstHeight in 1 until bitmap.height) {
 				val scaled = bitmap.scale(dstWidth, dstHeight)
 				bitmap.recycle()
 				DecodeResult(
@@ -90,7 +92,7 @@ class AvifImageDecoder(
 		override fun hashCode() = javaClass.hashCode()
 
 		private fun isApplicable(result: SourceFetchResult): Boolean {
-			return result.mimeType == "image/avif"
+			return result.mimeType == "image/avif" || BitmapDecoderCompat.isAvif(result.source.source())
 		}
 	}
 }

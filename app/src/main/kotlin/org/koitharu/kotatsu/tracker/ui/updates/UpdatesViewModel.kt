@@ -30,6 +30,7 @@ import org.koitharu.kotatsu.list.ui.model.toErrorState
 import org.koitharu.kotatsu.tracker.domain.TrackingRepository
 import org.koitharu.kotatsu.tracker.domain.UpdatesListQuickFilter
 import org.koitharu.kotatsu.tracker.domain.model.MangaTracking
+import org.koitharu.kotatsu.tracker.work.TrackWorker
 import javax.inject.Inject
 import org.koitharu.kotatsu.local.data.LocalStorageChanges
 import org.koitharu.kotatsu.local.domain.model.LocalManga
@@ -43,7 +44,11 @@ class UpdatesViewModel @Inject constructor(
 	private val quickFilter: UpdatesListQuickFilter,
 	mangaDataRepository: MangaDataRepository,
 	@LocalStorageChanges localStorageChanges: SharedFlow<LocalManga?>,
+	private val scheduler: TrackWorker.Scheduler,
 ) : MangaListViewModel(settings, mangaDataRepository, localStorageChanges), QuickFilterListener by quickFilter {
+
+	val isRunning = scheduler.observeIsRunning()
+		.stateIn(viewModelScope + Dispatchers.Default, SharingStarted.Lazily, false)
 
 	override val content = combine(
 		quickFilter.appliedOptions.flatMapLatest { filterOptions ->
@@ -60,9 +65,9 @@ class UpdatesViewModel @Inject constructor(
 			mangaList.isEmpty() -> listOfNotNull(
 				quickFilter.filterItem(filters),
 				EmptyState(
-					icon = R.drawable.ic_empty_history,
-					textPrimary = R.string.text_history_holder_primary,
-					textSecondary = R.string.text_history_holder_secondary,
+					icon = R.drawable.ic_empty_feed,
+					textPrimary = R.string.text_empty_holder_primary,
+					textSecondary = R.string.text_feed_holder,
 					actionStringRes = 0,
 				),
 			)
@@ -71,10 +76,10 @@ class UpdatesViewModel @Inject constructor(
 		}
 	}.onStart {
 		loadingCounter.increment()
-	}.onFirst {
-		loadingCounter.decrement()
 	}.catch {
 		emit(listOf(it.toErrorState(canRetry = false)))
+	}.onFirst {
+		loadingCounter.decrement()
 	}.stateIn(viewModelScope + Dispatchers.Default, SharingStarted.Eagerly, listOf(LoadingState))
 
 	init {
@@ -83,7 +88,9 @@ class UpdatesViewModel @Inject constructor(
 		}
 	}
 
-	override fun onRefresh() = Unit
+	override fun onRefresh() {
+		scheduler.startNow()
+	}
 
 	override fun onRetry() = Unit
 

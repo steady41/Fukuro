@@ -6,7 +6,7 @@ import androidx.preference.PreferenceManager
 import leakcanary.LeakCanary
 import org.koitharu.kotatsu.core.BaseApp
 
-class KotatsuApp : BaseApp(), SharedPreferences.OnSharedPreferenceChangeListener {
+class FukuroApp : BaseApp(), SharedPreferences.OnSharedPreferenceChangeListener {
 
 	override fun attachBaseContext(base: Context) {
 		super.attachBaseContext(base)

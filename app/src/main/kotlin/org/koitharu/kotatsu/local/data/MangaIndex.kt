@@ -11,6 +11,7 @@ import org.json.JSONObject
 import org.koitharu.kotatsu.BuildConfig
 import org.koitharu.kotatsu.core.model.MangaSource
 import org.koitharu.kotatsu.core.model.isLocal
+import org.koitharu.kotatsu.core.util.AlphanumComparator
 import org.koitharu.kotatsu.core.util.ext.printStackTraceDebug
 import org.koitharu.kotatsu.parsers.model.ContentRating
 import org.koitharu.kotatsu.parsers.model.Manga
@@ -146,7 +147,7 @@ class MangaIndex(source: String?) {
 			item.put(KEY_ID, id)
 			list.add(item)
 		}
-		val comparator = org.koitharu.kotatsu.core.util.AlphanumComparator()
+		val comparator = AlphanumComparator()
 		list.sortWith(compareBy(comparator) { it.getString(KEY_NAME) })
 		val newJo = JSONObject()
 		list.forEachIndexed { i, obj ->
@@ -189,7 +190,12 @@ class MangaIndex(source: String?) {
 				),
 			)
 		}
-		return chapters.sortedBy { it.number }
+		// Number is the primary key; natural name order keeps chapters stable when numbers are missing or equal
+		return chapters.sortedWith(
+			compareBy<MangaChapter> { it.number }
+				.thenBy(AlphanumComparator()) { it.title.orEmpty() }
+				.thenBy(AlphanumComparator()) { it.url },
+		)
 	}
 
 	override fun toString(): String = if (BuildConfig.DEBUG) {

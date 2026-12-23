@@ -81,25 +81,30 @@ class LocalListViewModel @Inject constructor(
 				list.add(0, it)
 			}
 		}
-		if (!localStorageManager.hasExternalStoragePermission(isReadOnly = true)) {
-			for (item in list) {
-				if (item !is MangaListModel) {
-					continue
-				}
-				val file = item.manga.url.toUriOrNull()?.toFileOrNull() ?: continue
-				if (localStorageManager.isOnExternalStorage(file)) {
-					val tip = TipModel(
-						key = "permission",
-						title = R.string.external_storage,
-						text = R.string.missing_storage_permission,
-						icon = R.drawable.ic_storage,
-						primaryButtonText = R.string.fix,
-						secondaryButtonText = R.string.settings,
-					)
-					list.add(0, tip)
-					return
-				}
-			}
+		if (!localStorageManager.hasExternalStoragePermission(isReadOnly = true) && isExternalStorageUsed(list)) {
+			list.add(
+				0,
+				TipModel(
+					key = "permission",
+					title = R.string.external_storage,
+					text = R.string.missing_storage_permission,
+					icon = R.drawable.ic_storage,
+					primaryButtonText = R.string.fix,
+					secondaryButtonText = R.string.settings,
+				),
+			)
+		}
+	}
+
+	private fun isExternalStorageUsed(list: List<ListModel>): Boolean {
+		// Configured directories are checked too, so the tip is shown even when the list is empty
+		// only because the storage permission is missing
+		if (localStorageManager.isExternalStorageConfigured()) {
+			return true
+		}
+		return list.any { item ->
+			item is MangaListModel && item.manga.url.toUriOrNull()?.toFileOrNull()
+				?.let(localStorageManager::isOnExternalStorage) == true
 		}
 	}
 

@@ -144,7 +144,9 @@ class MangaSearchRepository @Inject constructor(
 		}
 	}
 
-	fun saveSearchQuery(query: String) {
+	suspend fun saveSearchQuery(query: String): Unit = withContext(Dispatchers.IO) {
+		// SearchRecentSuggestions does not deduplicate entries, so replace the previous one if any
+		context.contentResolver.delete(MangaSuggestionsProvider.URI, "display1 = ?", arrayOf(query))
 		recentSuggestions.saveRecentQuery(query, null)
 	}
 

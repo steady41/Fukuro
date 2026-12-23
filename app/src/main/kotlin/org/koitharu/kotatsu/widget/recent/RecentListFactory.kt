@@ -59,6 +59,7 @@ class RecentListFactory(
 	override fun getViewAt(position: Int): RemoteViews {
 		val views = RemoteViews(context.packageName, R.layout.item_recent)
 		val item = dataSet.getOrNull(position) ?: return views
+		views.setContentDescription(R.id.imageView_cover, item.title)
 		runCatchingCancellable {
 			coilLazy.get().executeBlocking(
 				ImageRequest.Builder(context)

@@ -127,7 +127,7 @@ class FeedViewModel @Inject constructor(
 
 	fun onItemClick(item: FeedItem) {
 		launchJob(Dispatchers.Default, CoroutineStart.ATOMIC) {
-			repository.markAsRead(item.id)
+			repository.markAllAsRead(item.manga.id)
 		}
 	}
 

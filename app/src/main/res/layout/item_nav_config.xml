@@ -6,7 +6,8 @@
 	android:layout_height="wrap_content"
 	android:background="?android:windowBackground"
 	android:orientation="vertical"
-	android:paddingVertical="@dimen/margin_small"
+	android:paddingTop="@dimen/margin_small"
+	android:paddingBottom="@dimen/margin_small"
 	android:paddingStart="?listPreferredItemPaddingStart"
 	android:paddingEnd="?listPreferredItemPaddingEnd">
 

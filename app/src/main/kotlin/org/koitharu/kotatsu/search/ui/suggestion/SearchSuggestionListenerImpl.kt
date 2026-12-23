@@ -35,6 +35,7 @@ class SearchSuggestionListenerImpl(
 			searchView.hide()
 		} else {
 			searchView.setText(query)
+			searchView.editText.setSelection(searchView.editText.text?.length ?: 0)
 		}
 	}
 

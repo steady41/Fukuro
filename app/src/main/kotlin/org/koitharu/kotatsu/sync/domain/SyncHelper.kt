@@ -17,6 +17,7 @@ import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.serialization.json.Json
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -73,6 +74,7 @@ class SyncHelper @AssistedInject constructor(
 
 	@WorkerThread
 	fun syncFavourites(stats: SyncStats) {
+		val url = resourceUrl(TABLE_FAVOURITES, stats) ?: return
 		val payload = Json.encodeToString(
 			SyncDto(
 				history = null,
@@ -82,7 +84,7 @@ class SyncHelper @AssistedInject constructor(
 			),
 		)
 		val request = Request.Builder()
-			.url("$baseUrl/resource/$TABLE_FAVOURITES")
+			.url(url)
 			.post(payload.toRequestBody(mediaTypeJson))
 			.build()
 		val response = httpClient.newCall(request).execute().parseDtoOrNull()
@@ -103,6 +105,7 @@ class SyncHelper @AssistedInject constructor(
 	@Blocking
 	@WorkerThread
 	fun syncHistory(stats: SyncStats) {
+		val url = resourceUrl(TABLE_HISTORY, stats) ?: return
 		val payload = Json.encodeToString(
 			SyncDto(
 				history = getHistory(),
@@ -112,7 +115,7 @@ class SyncHelper @AssistedInject constructor(
 			),
 		)
 		val request = Request.Builder()
-			.url("$baseUrl/resource/$TABLE_HISTORY")
+			.url(url)
 			.post(payload.toRequestBody(mediaTypeJson))
 			.build()
 		val response = httpClient.newCall(request).execute().parseDtoOrNull()
@@ -133,6 +136,15 @@ class SyncHelper @AssistedInject constructor(
 		if (BuildConfig.DEBUG) {
 			Log.i("Sync", "Sync finished: ${result.toDebugString()}")
 		}
+	}
+
+	private fun resourceUrl(table: String, stats: SyncStats): String? {
+		val url = SyncUrl.resourceUrl(baseUrl, table)
+		if (url == null) {
+			stats.numIoExceptions++
+			onError(IOException("Invalid sync URL: \"$baseUrl\""))
+		}
+		return url
 	}
 
 	private fun upsertHistory(history: List<HistorySyncDto>): Array<ContentProviderResult> {
@@ -300,5 +312,22 @@ class SyncHelper @AssistedInject constructor(
 			account: Account,
 			contentProviderClient: ContentProviderClient,
 		): SyncHelper
+	}
+}
+
+internal object SyncUrl {
+
+	private const val RESOURCE_SEGMENT = "resource"
+
+	/**
+	 * Builds a URL for the given resource [table] or returns null if [baseUrl] is blank or invalid.
+	 */
+	fun resourceUrl(baseUrl: String, table: String): String? {
+		val base = baseUrl.trim().toHttpUrlOrNull() ?: return null
+		return base.newBuilder()
+			.addPathSegment(RESOURCE_SEGMENT)
+			.addPathSegment(table)
+			.build()
+			.toString()
 	}
 }

@@ -46,6 +46,7 @@ class StatsCollector @Inject constructor(
 		}
 		val pagesDelta = if (entry.state.page != state.page || entry.state.chapterId != state.chapterId) 1 else 0
 		val newEntry = entry.copy(
+			state = state,
 			stats = StatsEntity(
 				mangaId = mangaId,
 				startedAt = entry.stats.startedAt,
@@ -59,7 +60,12 @@ class StatsCollector @Inject constructor(
 
 	@Synchronized
 	fun onPause(mangaId: Long) {
-		stats.remove(mangaId)
+		val entry = stats.remove(mangaId) ?: return
+		// Save the last chunk of the session, it is never committed otherwise
+		val duration = System.currentTimeMillis() - entry.stats.startedAt
+		if (duration > 0) {
+			commit(entry.stats.copy(duration = duration))
+		}
 	}
 
 	private fun commit(entity: StatsEntity) {

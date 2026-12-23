@@ -1,9 +1,9 @@
 package org.koitharu.kotatsu.settings.about.changelog
 
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
-import org.jsoup.internal.StringUtil
 import org.koitharu.kotatsu.core.github.AppUpdateRepository
 import org.koitharu.kotatsu.core.ui.BaseViewModel
 import javax.inject.Inject
@@ -16,16 +16,26 @@ class ChangelogViewModel @Inject constructor(
 	val changelog = MutableStateFlow<String?>(null)
 
 	init {
-		launchLoadingJob(Dispatchers.Default) {
+		loadChangelog()
+	}
+
+	fun retry() {
+		if (!isLoading.value) {
+			loadChangelog()
+		}
+	}
+
+	private fun loadChangelog() {
+		launchLoadingJob(Dispatchers.Default, CoroutineStart.UNDISPATCHED) {
 			val versions = appUpdateRepository.getAvailableVersions()
-			val stringJoiner = StringUtil.StringJoiner("\n\n\n")
-			for (version in versions) {
-				stringJoiner.add("# ")
-					.append(version.name)
-					.append("\n\n")
-					.append(version.description)
+			changelog.value = versions.joinToString(separator = "\n\n\n") { version ->
+				buildString {
+					append("# ")
+					append(version.name)
+					append("\n\n")
+					append(version.description.trim())
+				}
 			}
-			changelog.value = stringJoiner.complete()
 		}
 	}
 }

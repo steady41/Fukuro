@@ -27,7 +27,7 @@ import org.koitharu.kotatsu.core.ui.BaseListAdapter
 import org.koitharu.kotatsu.core.ui.dialog.buildAlertDialog
 import org.koitharu.kotatsu.core.ui.list.OnListItemClickListener
 import org.koitharu.kotatsu.core.ui.util.ReversibleActionObserver
-import org.koitharu.kotatsu.core.util.KotatsuColors
+import org.koitharu.kotatsu.core.util.FukuroColors
 import org.koitharu.kotatsu.core.util.ext.end
 import org.koitharu.kotatsu.core.util.ext.observe
 import org.koitharu.kotatsu.core.util.ext.observeEvent
@@ -36,11 +36,13 @@ import org.koitharu.kotatsu.core.util.ext.showOrHide
 import org.koitharu.kotatsu.core.util.ext.start
 import org.koitharu.kotatsu.databinding.ActivityStatsBinding
 import org.koitharu.kotatsu.databinding.ItemEmptyStateBinding
+import org.koitharu.kotatsu.details.data.ReadingTime
 import org.koitharu.kotatsu.list.ui.adapter.ListItemType
 import org.koitharu.kotatsu.parsers.model.Manga
 import org.koitharu.kotatsu.stats.domain.StatsPeriod
 import org.koitharu.kotatsu.stats.domain.StatsRecord
 import org.koitharu.kotatsu.stats.ui.views.PieChartView
+import java.util.concurrent.TimeUnit
 
 @AndroidEntryPoint
 class StatsActivity : BaseActivity<ActivityStatsBinding>(),
@@ -73,20 +75,25 @@ class StatsActivity : BaseActivity<ActivityStatsBinding>(),
 		}
 		viewModel.favoriteCategories.observe(this, ::createCategoriesChips)
 		viewModel.onActionDone.observeEvent(this, ReversibleActionObserver(viewBinding.recyclerView))
-		viewModel.readingStats.observe(this) {
-			val sum = it.sumOf { it.duration }
+		viewModel.readingStats.observe(this) { records ->
+			val totalDuration = records.sumOf { it.duration }
+			viewBinding.chart.centerText = formatTotalReadingTime(totalDuration)
 			viewBinding.chart.setData(
-				it.map { v ->
+				records.map { v ->
 					PieChartView.Segment(
 						value = (v.duration / 1000).toInt(),
 						label = v.manga?.title ?: getString(R.string.other_manga),
-						percent = (v.duration.toDouble() / sum).toFloat(),
-						color = KotatsuColors.ofManga(this, v.manga),
+						percent = if (totalDuration > 0) {
+							(v.duration.toDouble() / totalDuration).toFloat()
+						} else {
+							0f
+						},
+						color = FukuroColors.ofManga(this, v.manga),
 						tag = v.manga,
 					)
 				},
 			)
-			adapter.emit(it)
+			adapter.emit(records)
 		}
 	}
 
@@ -176,6 +183,15 @@ class StatsActivity : BaseActivity<ActivityStatsBinding>(),
 		stubBinding.buttonRetry.isVisible = false
 	}
 
+	private fun formatTotalReadingTime(millis: Long): CharSequence? {
+		if (millis <= 0) {
+			return null
+		}
+		val minutes = TimeUnit.MILLISECONDS.toMinutes(millis).toInt()
+		val time = ReadingTime(minutes = minutes % 60, hours = minutes / 60, isContinue = false)
+		return time.formatShort(resources) ?: time.format(resources)
+	}
+
 	private fun createCategoriesChips(categories: List<FavouriteCategory>) {
 		val container = viewBinding.layoutChips
 		if (container.childCount > 1) {
@@ -185,7 +201,7 @@ class StatsActivity : BaseActivity<ActivityStatsBinding>(),
 		val checkedIds = viewModel.selectedCategories.value
 		for (category in categories) {
 			val chip = Chip(this)
-			val drawable = ChipDrawable.createFromAttributes(this, null, 0, R.style.Widget_Kotatsu_Chip_Filter)
+			val drawable = ChipDrawable.createFromAttributes(this, null, 0, R.style.Widget_Fukuro_Chip_Filter)
 			chip.setChipDrawable(drawable)
 			chip.text = category.title
 			chip.tag = category

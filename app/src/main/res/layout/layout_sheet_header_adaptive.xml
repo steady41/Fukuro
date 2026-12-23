@@ -22,7 +22,8 @@
 		android:baselineAligned="false"
 		android:gravity="center_vertical"
 		android:orientation="horizontal"
-		android:paddingVertical="8dp"
+		android:paddingTop="8dp"
+		android:paddingBottom="8dp"
 		android:visibility="gone"
 		tools:ignore="UseCompoundDrawables"
 		tools:visibility="visible">

@@ -33,7 +33,13 @@ class RegionBitmapDecoder(
 ) : Decoder {
 
 	override suspend fun decode(): DecodeResult? {
-		val regionDecoder = BitmapDecoderCompat.createRegionDecoder(fetchResult.source.source().inputStream())
+		// Some platforms open an AVIF with BitmapRegionDecoder and then fail to decode it,
+		// so it is left to the decoder made for AVIF
+		val regionDecoder = if (BitmapDecoderCompat.isAvif(fetchResult.source.source())) {
+			null
+		} else {
+			BitmapDecoderCompat.createRegionDecoder(fetchResult.source.source().inputStream())
+		}
 		if (regionDecoder == null) {
 			val revivedFetchResult = fetchResult.copyWithNewSource()
 			return try {
@@ -56,11 +62,11 @@ class RegionBitmapDecoder(
 		return try {
 			val rect = bitmapOptions.configureScale(regionDecoder.width, regionDecoder.height)
 			bitmapOptions.configureConfig()
-			val bitmap = regionDecoder.decodeRegion(rect, bitmapOptions)
+			val bitmap = regionDecoder.decodeRegion(rect, bitmapOptions) ?: return null
 			bitmap.density = options.context.resources.displayMetrics.densityDpi
 			DecodeResult(
 				image = bitmap.asImage(),
-				isSampled = true,
+				isSampled = bitmapOptions.inSampleSize > 1 || bitmapOptions.inScaled,
 			)
 		} finally {
 			regionDecoder.recycle()
@@ -69,8 +75,8 @@ class RegionBitmapDecoder(
 
 	/** Compute and set the scaling properties for [BitmapFactory.Options]. */
 	private fun BitmapFactory.Options.configureScale(srcWidth: Int, srcHeight: Int): Rect {
-		val dstWidth = options.size.widthPx(options.scale) { srcWidth }
-		val dstHeight = options.size.heightPx(options.scale) { srcHeight }
+		val dstWidth = options.size.widthPx(options.scale) { srcWidth }.sanitize(srcWidth)
+		val dstHeight = options.size.heightPx(options.scale) { srcHeight }.sanitize(srcHeight)
 
 		val srcRatio = srcWidth / srcHeight.toDouble()
 		val dstRatio = dstWidth / dstHeight.toDouble()
@@ -89,7 +95,7 @@ class RegionBitmapDecoder(
 		} else {
 			rect.offsetTo(
 				(srcWidth - rect.width()) / 2,
-				(scroll * dstRatio).toInt().coerceAtMost(srcHeight - rect.height()),
+				(scroll * dstRatio).toInt().coerceIn(0, (srcHeight - rect.height()).coerceAtLeast(0)),
 			)
 		}
 
@@ -131,18 +137,30 @@ class RegionBitmapDecoder(
 		return rect
 	}
 
+	/** Replaces undefined (sentinel) target dimensions with the source one. */
+	private fun Int.sanitize(original: Int): Int = when {
+		this <= 0 || this == Int.MAX_VALUE -> original
+		else -> this
+	}
+
 	private fun BitmapFactory.Options.configureConfig() {
 		var config = options.bitmapConfig
 
 		inMutable = false
 
-		if (Build.VERSION.SDK_INT >= 26 && options.colorSpace != null) {
-			inPreferredColorSpace = options.colorSpace
+		if (Build.VERSION.SDK_INT >= 26) {
+			if (options.colorSpace != null) {
+				inPreferredColorSpace = options.colorSpace
+			}
+			if (config == Bitmap.Config.HARDWARE) {
+				// BitmapFactory cannot decode into hardware bitmaps
+				config = Bitmap.Config.ARGB_8888
+			}
 		}
 		inPremultiplied = options.premultipliedAlpha
 
 		// Decode the image as RGB_565 as an optimization if allowed.
-		if (options.allowRgb565 && config == Bitmap.Config.ARGB_8888 && outMimeType == "image/jpeg") {
+		if (options.allowRgb565 && config == Bitmap.Config.ARGB_8888 && fetchResult.mimeType == "image/jpeg") {
 			config = Bitmap.Config.RGB_565
 		}
 

@@ -7,12 +7,76 @@
 	android:layout_height="match_parent"
 	tools:context=".main.ui.MainActivity">
 
-	<androidx.fragment.app.FragmentContainerView
-		android:id="@id/container"
+	<LinearLayout
 		android:layout_width="match_parent"
 		android:layout_height="match_parent"
-		app:layout_behavior="com.google.android.material.appbar.AppBarLayout$ScrollingViewBehavior"
-		tools:layout="@layout/fragment_list" />
+		android:orientation="vertical"
+		app:layout_behavior="com.google.android.material.appbar.AppBarLayout$ScrollingViewBehavior">
+
+		<LinearLayout
+			android:id="@+id/shelf"
+			android:layout_width="match_parent"
+			android:layout_height="wrap_content"
+			android:orientation="vertical"
+			android:paddingTop="4dp"
+			android:paddingBottom="4dp"
+			android:visibility="gone"
+			tools:visibility="visible">
+
+			<LinearLayout
+				android:layout_width="match_parent"
+				android:layout_height="wrap_content"
+				android:gravity="center_vertical"
+				android:orientation="horizontal"
+				android:paddingStart="16dp"
+				android:paddingEnd="8dp">
+
+				<TextView
+					android:id="@+id/textView_shelf_title"
+					android:layout_width="0dp"
+					android:layout_height="wrap_content"
+					android:layout_weight="1"
+					android:singleLine="true"
+					android:text="@string/_continue"
+					android:textAppearance="?attr/textAppearanceTitleMedium" />
+
+				<TextView
+					android:id="@+id/textView_shelf_history"
+					android:layout_width="wrap_content"
+					android:layout_height="wrap_content"
+					android:background="?attr/selectableItemBackgroundBorderless"
+					android:drawableEnd="@drawable/ic_arrow_forward"
+					android:drawablePadding="4dp"
+					android:drawableTint="?attr/colorPrimary"
+					android:gravity="center_vertical"
+					android:minHeight="48dp"
+					android:paddingStart="8dp"
+					android:paddingEnd="8dp"
+					android:text="@string/history"
+					android:textAppearance="?attr/textAppearanceLabelLarge"
+					android:textColor="?attr/colorPrimary" />
+			</LinearLayout>
+
+			<androidx.recyclerview.widget.RecyclerView
+				android:id="@+id/recyclerView_shelf"
+				android:layout_width="match_parent"
+				android:layout_height="wrap_content"
+				android:clipToPadding="false"
+				android:orientation="horizontal"
+				android:paddingStart="12dp"
+				android:paddingEnd="12dp"
+				android:scrollbars="none"
+				app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager"
+				tools:listitem="@layout/item_continue_reading" />
+		</LinearLayout>
+
+		<androidx.fragment.app.FragmentContainerView
+			android:id="@id/container"
+			android:layout_width="match_parent"
+			android:layout_height="0dp"
+			android:layout_weight="1"
+			tools:layout="@layout/fragment_list" />
+	</LinearLayout>
 
 	<com.google.android.material.appbar.AppBarLayout
 		android:id="@+id/appbar"

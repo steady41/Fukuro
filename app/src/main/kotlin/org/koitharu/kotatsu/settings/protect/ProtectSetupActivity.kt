@@ -10,6 +10,17 @@ import android.view.inputmethod.EditorInfo
 import android.widget.CompoundButton
 import android.widget.TextView
 import androidx.activity.viewModels
+import androidx.appcompat.R as appcompatR
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.isGone
 import androidx.core.view.isVisible
@@ -18,10 +29,13 @@ import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.core.ui.BaseActivity
 import org.koitharu.kotatsu.core.ui.util.DefaultTextWatcher
 import org.koitharu.kotatsu.core.util.ext.consumeAllSystemBarsInsets
+import org.koitharu.kotatsu.core.util.ext.getThemeColor
+import org.koitharu.kotatsu.core.util.ext.isNightMode
 import org.koitharu.kotatsu.core.util.ext.observe
 import org.koitharu.kotatsu.core.util.ext.observeEvent
 import org.koitharu.kotatsu.core.util.ext.systemBarsInsets
 import org.koitharu.kotatsu.databinding.ActivitySetupProtectBinding
+import com.google.android.material.R as materialR
 
 private const val MIN_PASSWORD_LENGTH = 4
 
@@ -46,6 +60,17 @@ class ProtectSetupActivity :
 
 		viewBinding.switchBiometric.isChecked = viewModel.isBiometricEnabled
 		viewBinding.switchBiometric.setOnCheckedChangeListener(this)
+		viewBinding.composeHint.setContent {
+			FukuroTheme {
+				Text(
+					text = stringResource(R.string.protect_application_summary),
+					style = MaterialTheme.typography.bodySmall,
+					color = MaterialTheme.colorScheme.onSurfaceVariant,
+					textAlign = TextAlign.Center,
+					modifier = Modifier.fillMaxWidth(),
+				)
+			}
+		}
 
 		viewModel.isSecondStep.observe(this, this::onStepChanged)
 		viewModel.onPasswordSet.observeEvent(this) {
@@ -116,4 +141,34 @@ class ProtectSetupActivity :
 	private fun isBiometricAvailable(): Boolean {
 		return packageManager.hasSystemFeature(PackageManager.FEATURE_FINGERPRINT)
 	}
+}
+
+@Composable
+private fun FukuroTheme(content: @Composable () -> Unit) {
+	val context = LocalContext.current
+	val baseScheme = if (context.resources.isNightMode) darkColorScheme() else lightColorScheme()
+	MaterialTheme(
+		colorScheme = baseScheme.copy(
+			primary = context.getThemeColor(appcompatR.attr.colorPrimary),
+			onPrimary = context.getThemeColor(materialR.attr.colorOnPrimary),
+			primaryContainer = context.getThemeColor(materialR.attr.colorPrimaryContainer),
+			onPrimaryContainer = context.getThemeColor(materialR.attr.colorOnPrimaryContainer),
+			secondary = context.getThemeColor(materialR.attr.colorSecondary),
+			onSecondary = context.getThemeColor(materialR.attr.colorOnSecondary),
+			secondaryContainer = context.getThemeColor(materialR.attr.colorSecondaryContainer),
+			onSecondaryContainer = context.getThemeColor(materialR.attr.colorOnSecondaryContainer),
+			tertiary = context.getThemeColor(materialR.attr.colorTertiary),
+			onTertiary = context.getThemeColor(materialR.attr.colorOnTertiary),
+			background = context.getThemeColor(materialR.attr.colorSurface),
+			onBackground = context.getThemeColor(materialR.attr.colorOnSurface),
+			surface = context.getThemeColor(materialR.attr.colorSurface),
+			onSurface = context.getThemeColor(materialR.attr.colorOnSurface),
+			surfaceVariant = context.getThemeColor(materialR.attr.colorSurfaceVariant),
+			onSurfaceVariant = context.getThemeColor(materialR.attr.colorOnSurfaceVariant),
+			outline = context.getThemeColor(materialR.attr.colorOutline),
+			error = context.getThemeColor(appcompatR.attr.colorError),
+			onError = context.getThemeColor(materialR.attr.colorOnError),
+		),
+		content = content,
+	)
 }

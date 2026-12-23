@@ -4,9 +4,11 @@ import android.content.Context
 import android.os.Bundle
 import android.text.Editable
 import android.view.View
+import android.view.inputmethod.EditorInfo
 import android.widget.AdapterView
 import android.widget.ArrayAdapter
 import android.widget.Filter
+import androidx.activity.OnBackPressedCallback
 import androidx.activity.viewModels
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.isVisible
@@ -14,6 +16,7 @@ import dagger.hilt.android.AndroidEntryPoint
 import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.core.model.FavouriteCategory
 import org.koitharu.kotatsu.core.ui.BaseActivity
+import org.koitharu.kotatsu.core.ui.dialog.buildAlertDialog
 import org.koitharu.kotatsu.core.ui.util.DefaultTextWatcher
 import org.koitharu.kotatsu.core.util.ext.consumeAllSystemBarsInsets
 import org.koitharu.kotatsu.core.util.ext.getDisplayMessage
@@ -37,6 +40,23 @@ class FavouritesCategoryEditActivity :
 	private var selectedSortOrder: ListSortOrder? = null
 	private val sortOrders = ListSortOrder.FAVORITES.sortedByOrdinal()
 
+	private var originalTitle: String = ""
+	private var originalSortOrder: ListSortOrder = ListSortOrder.NEWEST
+	private var originalTrackerEnabled: Boolean = true
+	private var originalShelfVisible: Boolean = true
+	private var isDiscardDialogShown = false
+
+	private val backCallback = object : OnBackPressedCallback(true) {
+		override fun handleOnBackPressed() {
+			if (hasUnsavedChanges()) {
+				confirmDiscardChanges()
+			} else {
+				isEnabled = false
+				onBackPressedDispatcher.onBackPressed()
+			}
+		}
+	}
+
 	override fun onCreate(savedInstanceState: Bundle?) {
 		super.onCreate(savedInstanceState)
 		setContentView(ActivityCategoryEditBinding.inflate(layoutInflater))
@@ -44,7 +64,16 @@ class FavouritesCategoryEditActivity :
 		initSortSpinner()
 		viewBinding.buttonDone.setOnClickListener(this)
 		viewBinding.editName.addTextChangedListener(this)
+		viewBinding.editName.setOnEditorActionListener { _, actionId, _ ->
+			if (actionId == EditorInfo.IME_ACTION_DONE) {
+				save()
+				true
+			} else {
+				false
+			}
+		}
 		afterTextChanged(viewBinding.editName.text)
+		onBackPressedDispatcher.addCallback(this, backCallback)
 
 		viewModel.onSaved.observeEvent(this) { finishAfterTransition() }
 		viewModel.category.observe(this, ::onCategoryChanged)
@@ -83,12 +112,15 @@ class FavouritesCategoryEditActivity :
 
 	override fun onClick(v: View) {
 		when (v.id) {
-			R.id.button_done -> viewModel.save(
-				title = viewBinding.editName.text?.toString()?.trim().orEmpty(),
-				sortOrder = getSelectedSortOrder(),
-				isTrackerEnabled = viewBinding.switchTracker.isChecked,
-				isVisibleOnShelf = viewBinding.switchShelf.isChecked,
-			)
+			R.id.button_done -> save()
+		}
+	}
+
+	override fun dispatchNavigateUp() {
+		if (hasUnsavedChanges()) {
+			confirmDiscardChanges()
+		} else {
+			super.dispatchNavigateUp()
 		}
 	}
 
@@ -102,6 +134,10 @@ class FavouritesCategoryEditActivity :
 
 	private fun onCategoryChanged(category: FavouriteCategory?) {
 		setTitle(if (category == null) R.string.create_category else R.string.edit_category)
+		originalTitle = category?.title.orEmpty()
+		originalSortOrder = category?.order ?: ListSortOrder.NEWEST
+		originalTrackerEnabled = category?.isTrackingEnabled != false
+		originalShelfVisible = category?.isVisibleInLibrary != false
 		if (selectedSortOrder != null) {
 			return
 		}
@@ -111,6 +147,46 @@ class FavouritesCategoryEditActivity :
 		viewBinding.editSort.setText(sortText, false)
 		viewBinding.switchTracker.setChecked(category?.isTrackingEnabled != false, false)
 		viewBinding.switchShelf.setChecked(category?.isVisibleInLibrary != false, false)
+	}
+
+	private fun save() {
+		if (viewModel.isLoading.value) {
+			return
+		}
+		val title = viewBinding.editName.text?.toString()?.trim().orEmpty()
+		if (title.isEmpty()) {
+			return
+		}
+		viewModel.save(
+			title = title,
+			sortOrder = getSelectedSortOrder(),
+			isTrackerEnabled = viewBinding.switchTracker.isChecked,
+			isVisibleOnShelf = viewBinding.switchShelf.isChecked,
+		)
+	}
+
+	private fun hasUnsavedChanges(): Boolean {
+		val title = viewBinding.editName.text?.toString()?.trim().orEmpty()
+		return title != originalTitle ||
+			getSelectedSortOrder() != originalSortOrder ||
+			viewBinding.switchTracker.isChecked != originalTrackerEnabled ||
+			viewBinding.switchShelf.isChecked != originalShelfVisible
+	}
+
+	private fun confirmDiscardChanges() {
+		if (isDiscardDialogShown) {
+			return
+		}
+		isDiscardDialogShown = true
+		buildAlertDialog(this, isCentered = true) {
+			setMessage(R.string.text_unsaved_changes_prompt)
+			setNegativeButton(android.R.string.cancel, null)
+			setNeutralButton(R.string.discard) { _, _ -> finishAfterTransition() }
+			if (!viewBinding.editName.text.isNullOrBlank() && !viewModel.isLoading.value) {
+				setPositiveButton(R.string.save) { _, _ -> save() }
+			}
+			setOnDismissListener { isDiscardDialogShown = false }
+		}.show()
 	}
 
 	private fun onError(e: Throwable) {

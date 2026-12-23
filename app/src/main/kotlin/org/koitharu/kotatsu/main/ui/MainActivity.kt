@@ -14,6 +14,7 @@ import androidx.appcompat.view.ActionMode
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.core.view.MenuProvider
+import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.children
 import androidx.core.view.inputmethod.EditorInfoCompat
@@ -21,6 +22,7 @@ import androidx.core.view.isInvisible
 import androidx.core.view.isVisible
 import androidx.core.view.updateLayoutParams
 import androidx.core.view.updatePadding
+import androidx.core.view.updatePaddingRelative
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
@@ -48,6 +50,7 @@ import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.backups.ui.periodical.PeriodicalBackupService
 import org.koitharu.kotatsu.browser.AdListUpdateService
 import org.koitharu.kotatsu.core.exceptions.resolve.SnackbarErrorObserver
+import org.koitharu.kotatsu.core.nav.ReaderIntent
 import org.koitharu.kotatsu.core.nav.router
 import org.koitharu.kotatsu.core.os.VoiceInputContract
 import org.koitharu.kotatsu.core.prefs.AppSettings
@@ -70,7 +73,10 @@ import org.koitharu.kotatsu.local.ui.LocalIndexUpdateService
 import org.koitharu.kotatsu.local.ui.LocalStorageCleanupWorker
 import org.koitharu.kotatsu.main.ui.owners.AppBarOwner
 import org.koitharu.kotatsu.main.ui.owners.BottomNavOwner
+import org.koitharu.kotatsu.main.ui.shelf.ContinueReadingAdapter
+import org.koitharu.kotatsu.main.ui.shelf.ContinueReadingViewModel
 import org.koitharu.kotatsu.parsers.model.Manga
+import org.koitharu.kotatsu.reader.ui.ReaderState
 import org.koitharu.kotatsu.remotelist.ui.MangaSearchMenuProvider
 import org.koitharu.kotatsu.search.ui.suggestion.SearchSuggestionItemCallback
 import org.koitharu.kotatsu.search.ui.suggestion.SearchSuggestionListenerImpl
@@ -93,6 +99,10 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
 
 	private val viewModel by viewModels<MainViewModel>()
 	private val searchSuggestionViewModel by viewModels<SearchSuggestionViewModel>()
+	private val shelfViewModel by viewModels<ContinueReadingViewModel>()
+	private val shelfAdapter by lazy(LazyThreadSafetyMode.NONE) {
+		ContinueReadingAdapter { item, _ -> shelfViewModel.openReader(item) }
+	}
 	private val voiceInputLauncher = registerForActivityResult(VoiceInputContract()) { result ->
 		if (result != null) {
 			viewBinding.searchView.setText(result)
@@ -157,6 +167,7 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
 		viewBinding.searchView.addTransitionListener(this)
 		viewBinding.searchView.addTransitionListener(exitCallback)
 		initSearch()
+		initShelf()
 	}
 
 	override fun onRestoreInstanceState(savedInstanceState: Bundle) {
@@ -398,6 +409,34 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
 		)
 		ItemTouchHelper(SearchSuggestionItemCallback(this))
 			.attachToRecyclerView(viewBinding.recyclerViewSearch)
+	}
+
+	private fun initShelf() {
+		viewBinding.recyclerViewShelf.adapter = shelfAdapter
+		viewBinding.textViewShelfHistory.setOnClickListener {
+			router.openHistory()
+		}
+		ViewCompat.setOnApplyWindowInsetsListener(viewBinding.shelf) { v, insets ->
+			val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+			v.updatePaddingRelative(start = bars.start(v), end = bars.end(v))
+			insets
+		}
+		shelfViewModel.items.observe(this) { items ->
+			shelfAdapter.submitList(items)
+			val shouldShow = items.isNotEmpty()
+			if (shouldShow && !viewBinding.shelf.isVisible) {
+				viewBinding.shelf.requestApplyInsets()
+			}
+			viewBinding.shelf.isVisible = shouldShow
+		}
+		shelfViewModel.onOpenReader.observeEvent(this) { item ->
+			router.openReader(
+				ReaderIntent.Builder(this)
+					.manga(item.manga)
+					.state(ReaderState(item.history))
+					.build(),
+			)
+		}
 	}
 
 	private fun setNavbarPinned(isPinned: Boolean) {

@@ -125,7 +125,10 @@ class LocalMangaZipOutput(
 				val subject = LocalMangaZipOutput(file, manga)
 				try {
 					ZipFile(subject.rootFile).use { zip ->
-						val index = MangaIndex(zip.readText(zip.getEntry(ENTRY_NAME_INDEX)))
+						val indexEntry = checkNotNull(zip.getEntry(ENTRY_NAME_INDEX)) {
+							"Archive ${subject.rootFile.name} has no $ENTRY_NAME_INDEX"
+						}
+						val index = MangaIndex(zip.readText(indexEntry))
 						idsToRemove.forEach { id -> index.removeChapter(id) }
 						val patterns = requireNotNull(index.getMangaInfo()?.chapters).map {
 							index.getChapterNamesPattern(it)

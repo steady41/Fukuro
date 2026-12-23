@@ -150,8 +150,11 @@ class HistoryRepository @Inject constructor(
 		).takeIf { it.isValid() }
 	}
 
-	suspend fun clear() {
-		db.getHistoryDao().clear()
+	suspend fun clear(): ReversibleHandle = db.withTransaction {
+		val dao = db.getHistoryDao()
+		val ids = dao.findAllIds().toList()
+		dao.clear()
+		ReversibleHandle { recover(ids) }
 	}
 
 	suspend fun delete(manga: Manga) = db.withTransaction {
@@ -159,14 +162,20 @@ class HistoryRepository @Inject constructor(
 		mangaRepository.gcChaptersCache()
 	}
 
-	suspend fun deleteAfter(minDate: Long) = db.withTransaction {
-		db.getHistoryDao().deleteAfter(minDate)
+	suspend fun deleteAfter(minDate: Long): ReversibleHandle = db.withTransaction {
+		val dao = db.getHistoryDao()
+		val ids = dao.findAllIdsAfter(minDate).toList()
+		dao.deleteAfter(minDate)
 		mangaRepository.gcChaptersCache()
+		ReversibleHandle { recover(ids) }
 	}
 
-	suspend fun deleteNotFavorite() = db.withTransaction {
-		db.getHistoryDao().deleteNotFavorite()
+	suspend fun deleteNotFavorite(): ReversibleHandle = db.withTransaction {
+		val dao = db.getHistoryDao()
+		val ids = dao.findAllIdsNotFavorite().toList()
+		dao.deleteNotFavorite()
 		mangaRepository.gcChaptersCache()
+		ReversibleHandle { recover(ids) }
 	}
 
 	suspend fun delete(ids: Collection<Long>): ReversibleHandle {

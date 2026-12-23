@@ -65,23 +65,23 @@ class BarChartView @JvmOverloads constructor(
 			return
 		}
 		val spacing = (chartBounds.width() - (barWidth * bars.size.toFloat())) / (bars.size + 1).toFloat()
-		// dashed horizontal lines
-		paint.color = outlineColor
-		paint.style = Paint.Style.STROKE
-		canvas.drawLine(chartBounds.left, chartBounds.bottom, chartBounds.right, chartBounds.bottom, paint)
-		paint.pathEffect = dottedEffect
-		for (i in (0..maxValue).step(computeValueStep())) {
-			val y = chartBounds.top + (chartBounds.height() * i / maxValue.toFloat())
-			canvas.drawLine(paddingLeft.toFloat(), y, (width - paddingLeft - paddingRight).toFloat(), y, paint)
-		}
 		// bottom line
 		paint.color = outlineColor
 		paint.style = Paint.Style.STROKE
+		paint.pathEffect = null
 		canvas.drawLine(chartBounds.left, chartBounds.bottom, chartBounds.right, chartBounds.bottom, paint)
+		// dashed horizontal lines
+		if (maxValue > 0) {
+			paint.pathEffect = dottedEffect
+			for (i in (0..maxValue).step(computeValueStep())) {
+				val y = chartBounds.bottom - (chartBounds.height() * i / maxValue.toFloat())
+				canvas.drawLine(paddingLeft.toFloat(), y, (width - paddingLeft - paddingRight).toFloat(), y, paint)
+			}
+			paint.pathEffect = null
+		}
 		// bars
 		paint.style = Paint.Style.FILL
 		paint.color = barColor
-		paint.pathEffect = null
 		val corner = barWidth / 2f
 		for ((i, bar) in bars.withIndex()) {
 			if (bar.value == 0) {
@@ -119,9 +119,12 @@ class BarChartView @JvmOverloads constructor(
 	}
 
 	private fun computeValueStep(): Int {
+		if (maxValue <= 0) {
+			return 1
+		}
 		val h = chartBounds.height()
 		var step = 1
-		while (h / (maxValue / step).toFloat() <= minSpace) {
+		while (h / (maxValue / step.toFloat()) <= minSpace) {
 			step++
 		}
 		return step

@@ -34,6 +34,7 @@ import org.koitharu.kotatsu.core.util.ext.setTextAndVisible
 import org.koitharu.kotatsu.databinding.FragmentChaptersBinding
 import org.koitharu.kotatsu.details.ui.adapter.ChaptersAdapter
 import org.koitharu.kotatsu.details.ui.adapter.ChaptersSelectionDecoration
+import org.koitharu.kotatsu.details.ui.model.ChapterFilter
 import org.koitharu.kotatsu.details.ui.model.ChapterListItem
 import org.koitharu.kotatsu.details.ui.pager.ChaptersPagesViewModel
 import org.koitharu.kotatsu.details.ui.withVolumeHeaders
@@ -134,8 +135,10 @@ class ChaptersFragment :
 	}
 
 	override fun onChipClick(chip: Chip, data: Any?) {
-		if (data !is ListFilterOption.Branch) return
-		viewModel.setSelectedBranch(data.titleText)
+		when (data) {
+			is ListFilterOption.Branch -> viewModel.setSelectedBranch(data.titleText)
+			is ChapterFilter -> viewModel.toggleChapterFilter(data)
+		}
 	}
 
 	override fun onApplyWindowInsets(

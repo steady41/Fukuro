@@ -46,7 +46,7 @@
 	</queries>
 
 	<application
-		android:name="org.koitharu.kotatsu.KotatsuApp"
+		android:name="org.koitharu.kotatsu.FukuroApp"
 		android:allowBackup="true"
 		android:backupAgent="org.koitharu.kotatsu.backups.domain.AppBackupAgent"
 		android:dataExtractionRules="@xml/backup_rules"
@@ -64,7 +64,7 @@
 		android:requestLegacyExternalStorage="true"
 		android:roundIcon="@mipmap/ic_launcher_round"
 		android:supportsRtl="true"
-		android:theme="@style/Theme.Kotatsu"
+		android:theme="@style/Theme.Fukuro"
 		tools:ignore="UnusedAttribute">
 
 		<activity
@@ -84,26 +84,14 @@
 			<intent-filter>
 				<action android:name="${applicationId}.action.VIEW_MANGA" />
 			</intent-filter>
-			<intent-filter android:autoVerify="true">
-				<action android:name="android.intent.action.VIEW" />
-
-				<category android:name="android.intent.category.DEFAULT" />
-				<category android:name="android.intent.category.BROWSABLE" />
-
-				<data android:scheme="http" />
-				<data android:scheme="https" />
-				<data android:host="kotatsu.app" />
-				<data android:path="/manga" />
-			</intent-filter>
 			<intent-filter>
 				<action android:name="android.intent.action.VIEW" />
 
 				<category android:name="android.intent.category.DEFAULT" />
 				<category android:name="android.intent.category.BROWSABLE" />
 
-				<data android:scheme="kotatsu" />
+				<data android:scheme="fukuro" />
 				<data android:host="manga" />
-				<data android:host="kotatsu.app" />
 			</intent-filter>
 		</activity>
 		<activity
@@ -156,7 +144,7 @@
 				<category android:name="android.intent.category.DEFAULT" />
 				<category android:name="android.intent.category.BROWSABLE" />
 
-				<data android:scheme="kotatsu" />
+				<data android:scheme="fukuro" />
 				<data android:host="about" />
 				<data android:host="sync-settings" />
 			</intent-filter>
@@ -237,7 +225,7 @@
 				<category android:name="android.intent.category.DEFAULT" />
 				<category android:name="android.intent.category.BROWSABLE" />
 
-				<data android:scheme="kotatsu" />
+				<data android:scheme="fukuro" />
 				<data android:host="shikimori-auth" />
 				<data android:host="anilist-auth" />
 				<data android:host="mal-auth" />
@@ -256,7 +244,7 @@
 			<intent-filter>
 				<action android:name="android.intent.action.VIEW" />
 				<category android:name="android.intent.category.DEFAULT" />
-				<data android:scheme="kotatsu+kitsu" />
+				<data android:scheme="fukuro+kitsu" />
 			</intent-filter>
 		</activity>
 		<activity
@@ -289,9 +277,6 @@
 				<data android:mimeType="image/*" />
 			</intent-filter>
 		</activity>
-		<activity
-			android:name="org.koitharu.kotatsu.scrobbling.discord.ui.DiscordAuthActivity"
-			android:label="@string/discord" />
 
 		<service
 			android:name="androidx.work.impl.foreground.SystemForegroundService"

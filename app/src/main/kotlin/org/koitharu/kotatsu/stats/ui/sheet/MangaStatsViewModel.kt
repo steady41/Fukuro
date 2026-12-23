@@ -14,7 +14,9 @@ import org.koitharu.kotatsu.core.util.ext.calculateTimeAgo
 import org.koitharu.kotatsu.core.util.ext.require
 import org.koitharu.kotatsu.stats.data.StatsRepository
 import java.time.Instant
-import java.util.concurrent.TimeUnit
+import java.time.LocalDate
+import java.time.ZoneId
+import java.util.TreeMap
 import javax.inject.Inject
 
 @HiltViewModel
@@ -35,21 +37,29 @@ class MangaStatsViewModel @Inject constructor(
 			if (timeline.isEmpty()) {
 				startDate.value = null
 				stats.value = emptyIntList()
-			} else {
-				val startDay = TimeUnit.MILLISECONDS.toDays(timeline.firstKey())
-				val endDay = TimeUnit.MILLISECONDS.toDays(System.currentTimeMillis())
-				val res = MutableIntList((endDay - startDay).toInt() + 1)
-				for (day in startDay..endDay) {
-					val from = TimeUnit.DAYS.toMillis(day)
-					val to = TimeUnit.DAYS.toMillis(day + 1)
-					res.add(timeline.subMap(from, true, to, false).values.sum())
-				}
-				stats.value = res
-				startDate.value = calculateTimeAgo(Instant.ofEpochMilli(timeline.firstKey()))
+				totalPagesRead.value = 0
+				return@launchLoadingJob
 			}
-		}
-		launchLoadingJob(Dispatchers.Default) {
-			totalPagesRead.value = repository.getTotalPagesRead(manga.id)
+			// Group by local calendar day instead of UTC day: TimeUnit.MILLISECONDS.toDays()
+			// would attribute late-evening reading to the previous day in most time zones
+			val zone = ZoneId.systemDefault()
+			val pagesByDay = TreeMap<LocalDate, Int>()
+			for ((timestamp, pages) in timeline) {
+				val date = Instant.ofEpochMilli(timestamp).atZone(zone).toLocalDate()
+				pagesByDay[date] = (pagesByDay[date] ?: 0) + pages
+			}
+			val today = LocalDate.now(zone)
+			val lastEntryDay = pagesByDay.lastKey()
+			val lastDay = if (lastEntryDay.isAfter(today)) lastEntryDay else today
+			val res = MutableIntList(pagesByDay.size)
+			var day = pagesByDay.firstKey()
+			while (!day.isAfter(lastDay)) {
+				res.add(pagesByDay[day] ?: 0)
+				day = day.plusDays(1)
+			}
+			stats.value = res
+			startDate.value = calculateTimeAgo(Instant.ofEpochMilli(timeline.firstKey()))
+			totalPagesRead.value = timeline.values.sum()
 		}
 	}
 }

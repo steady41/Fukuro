@@ -15,6 +15,7 @@ import androidx.work.BackoffPolicy
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.ExistingWorkPolicy
 import androidx.work.ForegroundInfo
 import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
@@ -34,7 +35,6 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
@@ -116,10 +116,18 @@ class TrackWorker @AssistedInject constructor(
 
 		val notifications = checkUpdatesAsync(tracks)
 		if (notifications.isNotEmpty() && applicationContext.checkNotificationPermission(null)) {
-			val groupNotification = notificationHelper.createGroupNotification(notifications)
-			notifications.forEach { notificationManager.notify(it.tag, it.id, it.notification) }
+			val groupNotification = runCatchingCancellable {
+				notificationHelper.createGroupNotification(notifications)
+			}.onFailure { it.printStackTraceDebug() }.getOrNull()
 			if (groupNotification != null) {
-				notificationManager.notify(TAG, TrackerNotificationHelper.GROUP_NOTIFICATION_ID, groupNotification)
+				runCatchingCancellable {
+					notificationManager.notify(TAG, TrackerNotificationHelper.GROUP_NOTIFICATION_ID, groupNotification)
+				}.onFailure { it.printStackTraceDebug() }
+			}
+			notifications.forEach { info ->
+				runCatchingCancellable {
+					notificationManager.notify(info.tag, info.id, info.notification)
+				}.onFailure { it.printStackTraceDebug() }
 			}
 		}
 		return Result.success()
@@ -128,7 +136,7 @@ class TrackWorker @AssistedInject constructor(
 	@CheckResult
 	private suspend fun checkUpdatesAsync(tracks: List<MangaTracking>): List<NotificationInfo> {
 		val semaphore = Semaphore(MAX_PARALLELISM)
-		return channelFlow {
+		val updates = channelFlow {
 			for (track in tracks) {
 				launch {
 					semaphore.withPermit {
@@ -145,33 +153,42 @@ class TrackWorker @AssistedInject constructor(
 					}
 				}
 			}
-		}.onEachIndexed { index, it ->
+		}.onEachIndexed { index, item ->
 			if (applicationContext.checkNotificationPermission(WORKER_CHANNEL_ID)) {
-				notificationManager.notify(WORKER_NOTIFICATION_ID, createWorkerNotification(tracks.size, index + 1))
+				runCatchingCancellable {
+					notificationManager.notify(WORKER_NOTIFICATION_ID, createWorkerNotification(tracks.size, index + 1))
+				}.onFailure { it.printStackTraceDebug() }
 			}
-			when (it) {
+			when (item) {
 				is MangaUpdates.Failure -> {
-					val e = it.error
+					val e = item.error
 					if (e is CloudFlareException) {
-						captchaHandler.handle(e)
+						runCatchingCancellable {
+							captchaHandler.handle(e)
+						}.onFailure { it.printStackTraceDebug() }
 					}
 				}
 
-				is MangaUpdates.Success -> processDownload(it)
-			}
-		}.mapNotNull {
-			when (it) {
-				is MangaUpdates.Failure -> null
-				is MangaUpdates.Success -> if (it.isValid && it.isNotEmpty()) {
-					notificationHelper.createNotification(
-						manga = it.manga,
-						newChapters = it.newChapters,
-					)
-				} else {
-					null
+				is MangaUpdates.Success -> {
+					runCatchingCancellable {
+						processDownload(item)
+					}.onFailure { it.printStackTraceDebug() }
 				}
 			}
 		}.toList()
+
+		val successful = updates.filterIsInstance<MangaUpdates.Success>()
+			.filter { it.isValid && it.isNotEmpty() }
+		val isGrouped = successful.count { notificationHelper.canCreateNotification(it.manga) } > 1
+		return successful.mapNotNull { update ->
+			runCatchingCancellable {
+				notificationHelper.createNotification(
+					manga = update.manga,
+					newChapters = update.newChapters,
+					isGrouped = isGrouped,
+				)
+			}.onFailure { it.printStackTraceDebug() }.getOrNull()
+		}
 	}
 
 	override suspend fun getForegroundInfo(): ForegroundInfo {
@@ -316,7 +333,7 @@ class TrackWorker @AssistedInject constructor(
 				.addTag(TAG_ONESHOT)
 				.setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
 				.build()
-			workManager.enqueue(request)
+			workManager.enqueueUniqueWork(TAG_ONESHOT, ExistingWorkPolicy.KEEP, request)
 		}
 
 		fun observeIsRunning(): Flow<Boolean> {

@@ -1,5 +1,6 @@
 package org.koitharu.kotatsu.filter.ui.sheet
 
+import android.content.DialogInterface
 import android.os.Bundle
 import android.text.InputFilter
 import android.view.Gravity
@@ -9,6 +10,7 @@ import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
 import android.widget.AdapterView
 import android.widget.ArrayAdapter
+import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.Toast
 import androidx.appcompat.widget.PopupMenu
@@ -159,9 +161,34 @@ class FilterSheetFragment : BaseAdaptiveSheet<SheetFilterBinding>(),
     override fun onItemSelected(parent: AdapterView<*>, view: View?, position: Int, id: Long) {
         val filter = FilterCoordinator.require(this)
         when (parent.id) {
-            R.id.spinner_order -> filter.setSortOrder(filter.sortOrder.value.availableItems[position])
-            R.id.spinner_locale -> filter.setLocale(filter.locale.value.availableItems[position])
-            R.id.spinner_original_locale -> filter.setOriginalLocale(filter.originalLocale.value.availableItems[position])
+            R.id.spinner_order -> applySpinnerSelection(
+                property = filter.sortOrder.value,
+                position = position,
+                setter = filter::setSortOrder,
+            )
+
+            R.id.spinner_locale -> applySpinnerSelection(
+                property = filter.locale.value,
+                position = position,
+                setter = filter::setLocale,
+            )
+
+            R.id.spinner_original_locale -> applySpinnerSelection(
+                property = filter.originalLocale.value,
+                position = position,
+                setter = filter::setOriginalLocale,
+            )
+        }
+    }
+
+    private fun <T> applySpinnerSelection(property: FilterProperty<T>, position: Int, setter: (T) -> Unit) {
+        if (position !in property.availableItems.indices) {
+            return
+        }
+        val value = property.availableItems[position]
+        // Ignore programmatic setSelection callbacks, only user changes differ from the current value
+        if (value != property.selectedItems.singleOrNull()) {
+            setter(value)
         }
     }
 
@@ -319,7 +346,8 @@ class FilterSheetFragment : BaseAdaptiveSheet<SheetFilterBinding>(),
 
     private fun onTagsExcludedChanged(value: FilterProperty<MangaTag>) {
         val b = viewBinding ?: return
-        b.layoutGenresExclude.isGone = value.isEmpty()
+        b.layoutGenresExclude.isGone = value.isEmptyAndSuccess()
+        b.layoutGenresExclude.setError(value.error?.getDisplayMessage(resources))
         if (value.isEmpty()) {
             return
         }
@@ -487,8 +515,9 @@ class FilterSheetFragment : BaseAdaptiveSheet<SheetFilterBinding>(),
         val filter = FilterCoordinator.require(this)
         val existingNames = filter.savedFilters.value.availableItems
             .mapTo(TreeSet(AlphanumComparator()), PersistableFilter::name)
-        buildAlertDialog(context ?: return) {
-            val input = setEditText(
+        lateinit var input: EditText
+        val dialog = buildAlertDialog(context ?: return) {
+            input = setEditText(
                 entries = existingNames.toList(),
                 inputType = EditorInfo.TYPE_CLASS_TEXT or EditorInfo.TYPE_TEXT_FLAG_CAP_SENTENCES,
                 singleLine = true,
@@ -497,19 +526,24 @@ class FilterSheetFragment : BaseAdaptiveSheet<SheetFilterBinding>(),
             input.setText(name)
             input.filters += InputFilter.LengthFilter(MAX_TITLE_LENGTH)
             setTitle(R.string.save_filter)
-            setPositiveButton(R.string.save) { _, _ ->
+            setPositiveButton(R.string.save, null)
+            setNegativeButton(android.R.string.cancel, null)
+        }
+        dialog.setOnShowListener {
+            dialog.getButton(DialogInterface.BUTTON_POSITIVE).setOnClickListener {
                 val text = input.text?.toString()?.trim()
                 if (text.isNullOrEmpty()) {
-                    Toast.makeText(context, R.string.invalid_value_message, Toast.LENGTH_SHORT).show()
-                    onSaveFilterClick("")
+                    input.error = getString(R.string.invalid_value_message)
                 } else if (text in existingNames) {
+                    dialog.dismiss()
                     askForFilterOverwrite(filter, text)
                 } else {
                     filter.saveCurrentFilter(text)
+                    dialog.dismiss()
                 }
             }
-            setNegativeButton(android.R.string.cancel, null)
-        }.show()
+        }
+        dialog.show()
     }
 
     private fun onRenameFilterClick(preset: PersistableFilter) {

@@ -29,7 +29,9 @@ abstract class FavouriteCategoriesDao {
 	@Insert(onConflict = OnConflictStrategy.ABORT)
 	abstract suspend fun insert(category: FavouriteCategoryEntity): Long
 
-	suspend fun delete(id: Long) = setDeletedAt(id, System.currentTimeMillis())
+	suspend fun delete(id: Long, deletedAt: Long = System.currentTimeMillis()) = setDeletedAt(id, deletedAt)
+
+	suspend fun recover(id: Long, deletedAt: Long) = setRecovered(id, deletedAt)
 
 	@Query("UPDATE favourite_categories SET title = :title, `order` = :order, `track` = :tracker, `show_in_lib` = :onShelf WHERE category_id = :id")
 	abstract suspend fun update(id: Long, title: String, order: String, tracker: Boolean, onShelf: Boolean)
@@ -65,4 +67,7 @@ abstract class FavouriteCategoriesDao {
 
 	@Query("UPDATE favourite_categories SET deleted_at = :deletedAt WHERE category_id = :id")
 	protected abstract suspend fun setDeletedAt(id: Long, deletedAt: Long)
+
+	@Query("UPDATE favourite_categories SET deleted_at = 0 WHERE category_id = :id AND deleted_at = :deletedAt")
+	protected abstract suspend fun setRecovered(id: Long, deletedAt: Long)
 }

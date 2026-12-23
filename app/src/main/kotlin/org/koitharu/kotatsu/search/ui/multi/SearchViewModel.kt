@@ -11,8 +11,9 @@ import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.dropWhile
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
@@ -47,10 +48,12 @@ import java.util.Locale
 import javax.inject.Inject
 
 private const val MAX_PARALLELISM = 4
+private const val KEY_PINNED_ONLY = "search_pinned_only"
+private const val KEY_HIDE_EMPTY = "search_hide_empty"
 
 @HiltViewModel
 class SearchViewModel @Inject constructor(
-	savedStateHandle: SavedStateHandle,
+	private val savedStateHandle: SavedStateHandle,
 	private val mangaListMapper: MangaListMapper,
 	private val searchHelperFactory: SearchV2Helper.Factory,
 	private val sourcesRepository: MangaSourcesRepository,
@@ -61,24 +64,32 @@ class SearchViewModel @Inject constructor(
 	val query = savedStateHandle.get<String>(AppRouter.KEY_QUERY).orEmpty()
 	val kind = savedStateHandle.get<SearchKind>(AppRouter.KEY_KIND) ?: SearchKind.SIMPLE
 
-	private var includeDisabledSources = MutableStateFlow(false)
-	private var pinnedOnly = MutableStateFlow(false)
-	private var hideEmpty = MutableStateFlow(false)
+	private val includeDisabledSources = MutableStateFlow(false)
+	private val _pinnedOnly = MutableStateFlow(savedStateHandle[KEY_PINNED_ONLY] ?: false)
+	private val _hideEmpty = MutableStateFlow(savedStateHandle[KEY_HIDE_EMPTY] ?: false)
+
+	val pinnedOnly: StateFlow<Boolean> = _pinnedOnly.asStateFlow()
+	val hideEmpty: StateFlow<Boolean> = _hideEmpty.asStateFlow()
+
 	private val results = MutableStateFlow<List<SearchResultsListModel>>(emptyList())
 
+	private val resultsLock = Any()
+	private var searchGeneration = 0
 	private var searchJob: Job? = null
 
 	val list: StateFlow<List<ListModel>> = combine(
 		results,
-		isLoading.dropWhile { !it },
+		isLoading.onStart { emit(true) },
 		includeDisabledSources,
-		hideEmpty,
-	) { list, loading, includeDisabled, hideEmptyVal ->
+		_hideEmpty,
+		_pinnedOnly,
+	) { list, loading, includeDisabled, hideEmptyVal, pinnedOnlyVal ->
 		val filteredList = if (hideEmptyVal) {
 			list.filter { it.list.isNotEmpty() }
 		} else {
 			list
 		}
+		val canSearchDisabledSources = !includeDisabled && !pinnedOnlyVal
 		when {
 			filteredList.isEmpty() -> listOf(
 				when {
@@ -87,14 +98,18 @@ class SearchViewModel @Inject constructor(
 						icon = R.drawable.ic_empty_common,
 						textPrimary = R.string.nothing_found,
 						textSecondary = R.string.text_search_holder_secondary,
-						actionStringRes = 0,
+						actionStringRes = if (canSearchDisabledSources) {
+							R.string.search_disabled_sources
+						} else {
+							0
+						},
 					)
 				},
 			)
 
 			loading -> filteredList + LoadingFooter()
-			includeDisabled -> filteredList
-			else -> filteredList + ButtonFooter(R.string.search_disabled_sources)
+			canSearchDisabledSources -> filteredList + ButtonFooter(R.string.search_disabled_sources)
+			else -> filteredList
 		}
 	}.stateIn(viewModelScope + Dispatchers.Default, SharingStarted.Eagerly, listOf(LoadingState))
 
@@ -116,32 +131,35 @@ class SearchViewModel @Inject constructor(
 	}
 
 	fun retry() {
-		searchJob?.cancel()
-		results.value = emptyList()
 		includeDisabledSources.value = false
 		doSearch()
 	}
 
 	fun setPinnedOnly(value: Boolean) {
-		if (pinnedOnly.value != value) {
-			pinnedOnly.value = value
+		if (_pinnedOnly.value != value) {
+			_pinnedOnly.value = value
+			savedStateHandle[KEY_PINNED_ONLY] = value
 			retry()
 		}
 	}
 
 	fun setHideEmpty(value: Boolean) {
-		hideEmpty.value = value
+		if (_hideEmpty.value != value) {
+			_hideEmpty.value = value
+			savedStateHandle[KEY_HIDE_EMPTY] = value
+		}
 	}
 
 	fun continueSearch() {
 		if (includeDisabledSources.value) {
 			return
 		}
+		includeDisabledSources.value = true
+		val generation = synchronized(resultsLock) { searchGeneration }
 		val prevJob = searchJob
 		searchJob = launchLoadingJob(Dispatchers.Default) {
-			includeDisabledSources.value = true
 			prevJob?.join()
-			val sources = if (pinnedOnly.value) {
+			val sources = if (_pinnedOnly.value) {
 				emptyList()
 			} else {
 				sourcesRepository.getDisabledSources()
@@ -151,7 +169,7 @@ class SearchViewModel @Inject constructor(
 			sources.map { source ->
 				launch {
 					semaphore.withPermit {
-						appendResult(searchSource(source))
+						appendResult(searchSource(source), generation)
 					}
 				}
 			}.joinAll()
@@ -159,13 +177,19 @@ class SearchViewModel @Inject constructor(
 	}
 
 	private fun doSearch() {
+		val generation = synchronized(resultsLock) { ++searchGeneration }
 		val prevJob = searchJob
 		searchJob = launchLoadingJob(Dispatchers.Default) {
 			prevJob?.cancelAndJoin()
-			appendResult(searchHistory())
-			appendResult(searchFavorites())
-			appendResult(searchLocal())
-			val sources = if (pinnedOnly.value) {
+			synchronized(resultsLock) {
+				if (generation == searchGeneration) {
+					results.value = emptyList()
+				}
+			}
+			appendResult(searchHistory(), generation)
+			appendResult(searchFavorites(), generation)
+			appendResult(searchLocal(), generation)
+			val sources = if (_pinnedOnly.value) {
 				sourcesRepository.getPinnedSources().toList()
 			} else {
 				sourcesRepository.getEnabledSources()
@@ -174,7 +198,7 @@ class SearchViewModel @Inject constructor(
 			sources.map { source ->
 				launch {
 					semaphore.withPermit {
-						appendResult(searchSource(source))
+						appendResult(searchSource(source), generation)
 					}
 				}
 			}.joinAll()
@@ -310,9 +334,14 @@ class SearchViewModel @Inject constructor(
 		},
 	)
 
-	private fun appendResult(item: SearchResultsListModel?) {
-		if (item != null) {
-			results.append(item)
+	private fun appendResult(item: SearchResultsListModel?, generation: Int) {
+		if (item == null) {
+			return
+		}
+		synchronized(resultsLock) {
+			if (generation == searchGeneration) {
+				results.append(item)
+			}
 		}
 	}
 

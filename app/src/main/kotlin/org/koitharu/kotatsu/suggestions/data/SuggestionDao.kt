@@ -40,6 +40,9 @@ abstract class SuggestionDao : MangaQueryBuilder.ConditionCallback {
 	@Transaction
 	open suspend fun getRandom(limit: Int): List<MangaWithTags> {
 		val ids = getRandomIds(limit)
+		if (ids.isEmpty()) {
+			return emptyList()
+		}
 		return getByIds(ids)
 	}
 

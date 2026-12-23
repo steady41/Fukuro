@@ -6,6 +6,12 @@ import org.koitharu.kotatsu.scrobbling.common.domain.model.ScrobblerUser
 
 interface ScrobblerRepository {
 
+	/**
+	 * Whether the OAuth client credentials for this service are present in the resources.
+	 * Login must not be offered when this is false, but existing sessions stay usable.
+	 */
+	val isConfigured: Boolean
+
 	val oauthUrl: String
 
 	val isAuthorized: Boolean

@@ -18,6 +18,7 @@ import org.koitharu.kotatsu.core.model.FavouriteCategory
 import org.koitharu.kotatsu.core.nav.router
 import org.koitharu.kotatsu.core.ui.BaseActivity
 import org.koitharu.kotatsu.core.ui.list.ListSelectionController
+import org.koitharu.kotatsu.core.ui.util.ReversibleActionObserver
 import org.koitharu.kotatsu.core.util.ext.consumeAllSystemBarsInsets
 import org.koitharu.kotatsu.core.util.ext.end
 import org.koitharu.kotatsu.core.util.ext.observe
@@ -45,6 +46,7 @@ class FavouriteCategoriesActivity :
 	private lateinit var adapter: CategoriesAdapter
 	private lateinit var selectionController: ListSelectionController
 	private lateinit var reorderHelper: ItemTouchHelper
+	private var isReordering = false
 
 	override fun onCreate(savedInstanceState: Bundle?) {
 		super.onCreate(savedInstanceState)
@@ -68,6 +70,7 @@ class FavouriteCategoriesActivity :
 		}
 
 		viewModel.content.observe(this, ::onCategoriesChanged)
+		viewModel.onActionDone.observeEvent(this, ReversibleActionObserver(viewBinding.recyclerView))
 		viewModel.onError.observeEvent(this, SnackbarErrorObserver(viewBinding.recyclerView, null))
 	}
 
@@ -150,9 +153,14 @@ class FavouriteCategoriesActivity :
 
 	override fun onRetryClick(error: Throwable) = Unit
 
-	override fun onEmptyActionClick() = Unit
+	override fun onEmptyActionClick() {
+		router.openFavoriteCategoryCreate()
+	}
 
 	private suspend fun onCategoriesChanged(categories: List<ListModel>) {
+		if (isReordering) {
+			return // a drag is in progress, the adapter holds the actual order
+		}
 		adapter.emit(categories)
 		invalidateOptionsMenu()
 	}
@@ -199,11 +207,13 @@ class FavouriteCategoriesActivity :
 
 		override fun onSelectedChanged(viewHolder: RecyclerView.ViewHolder?, actionState: Int) {
 			super.onSelectedChanged(viewHolder, actionState)
+			isReordering = actionState != ItemTouchHelper.ACTION_STATE_IDLE
 			viewBinding.recyclerView.isNestedScrollingEnabled = actionState == ItemTouchHelper.ACTION_STATE_IDLE
 		}
 
 		override fun clearView(recyclerView: RecyclerView, viewHolder: RecyclerView.ViewHolder) {
 			super.clearView(recyclerView, viewHolder)
+			isReordering = false
 			viewModel.saveOrder(adapter.items ?: return)
 		}
 	}

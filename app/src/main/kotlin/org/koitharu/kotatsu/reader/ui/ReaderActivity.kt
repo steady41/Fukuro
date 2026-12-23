@@ -5,6 +5,8 @@ import android.content.DialogInterface
 import android.content.Intent
 import android.content.res.Configuration
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.MotionEvent
@@ -57,7 +59,6 @@ import org.koitharu.kotatsu.core.util.ext.hasGlobalPoint
 import org.koitharu.kotatsu.core.util.ext.isAnimationsEnabled
 import org.koitharu.kotatsu.core.util.ext.observe
 import org.koitharu.kotatsu.core.util.ext.observeEvent
-import org.koitharu.kotatsu.core.util.ext.postDelayed
 import org.koitharu.kotatsu.core.util.ext.toUriOrNull
 import org.koitharu.kotatsu.core.util.ext.zipWithPrevious
 import org.koitharu.kotatsu.databinding.ActivityReaderBinding
@@ -113,7 +114,10 @@ class ReaderActivity :
     private lateinit var controlDelegate: ReaderControlDelegate
     private var gestureInsets: Insets = Insets.NONE
     private lateinit var readerManager: ReaderManager
+    private val uiHandler = Handler(Looper.getMainLooper())
     private val hideUiRunnable = Runnable { setUiIsVisible(false) }
+    private val showEndCardRunnable = Runnable { showEndOfChapterCard() }
+    private var pendingEndState: ReaderUiState? = null
 
     // Tracks whether the foldable device is in an unfolded state (half-opened or flat)
     private var isFoldUnfolded: Boolean = false
@@ -130,6 +134,13 @@ class ReaderActivity :
         viewBinding.zoomControl.listener = this
         viewBinding.actionsView.listener = this
         viewBinding.buttonTimer?.setOnClickListener(this)
+        viewBinding.buttonNextChapter.setOnClickListener {
+            val nextChapter = viewModel.uiState.value?.nextChapter ?: return@setOnClickListener
+            uiHandler.removeCallbacks(showEndCardRunnable)
+            pendingEndState = null
+            viewBinding.endOfChapterCard.isGone = true
+            viewModel.switchChapter(nextChapter.id, 0)
+        }
         idlingDetector.bindToLifecycle(this)
         screenOrientationHelper.applySettings()
         viewModel.isBookmarkAdded.observe(this) { viewBinding.actionsView.isBookmarkAdded = it }
@@ -194,7 +205,10 @@ class ReaderActivity :
         viewModel.isZoomControlsEnabled.observe(this) {
             viewBinding.zoomControl.isVisible = it
         }
-        addMenuProvider(ReaderMenuProvider(viewModel))
+        if (viewBinding.toolbarDocked != null) {
+            // On tablets the actions live in the top toolbar already, so the extra menu would overlap them
+            addMenuProvider(ReaderMenuProvider(viewModel, this))
+        }
 
         observeWindowLayout()
 
@@ -223,6 +237,13 @@ class ReaderActivity :
     override fun onStop() {
         super.onStop()
         viewModel.onStop()
+        uiHandler.removeCallbacks(hideUiRunnable)
+    }
+
+    override fun onDestroy() {
+        uiHandler.removeCallbacks(hideUiRunnable)
+        uiHandler.removeCallbacks(showEndCardRunnable)
+        super.onDestroy()
     }
 
     override fun onProvideAssistContent(outContent: AssistContent) {
@@ -235,6 +256,7 @@ class ReaderActivity :
     override fun onIdle() {
         viewModel.saveCurrentState(readerManager.currentReader?.getCurrentState())
         viewModel.onIdle()
+        setUiIsVisible(false)
     }
 
     override fun onVisibilityChanged(v: View, visibility: Int) {
@@ -263,7 +285,7 @@ class ReaderActivity :
             readerManager.replace(mode)
         }
         if (viewBinding.appbarTop.isVisible) {
-            lifecycle.postDelayed(TimeUnit.SECONDS.toMillis(1), hideUiRunnable)
+            scheduleHideUi(TimeUnit.SECONDS.toMillis(1))
         }
         viewBinding.actionsView.setSliderReversed(mode == ReaderMode.REVERSED)
         viewBinding.timerControl.onReaderModeChanged(mode)
@@ -313,6 +335,18 @@ class ReaderActivity :
 
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
         touchHelper.dispatchTouchEvent(ev)
+        if (
+            (ev.actionMasked == MotionEvent.ACTION_DOWN || ev.actionMasked == MotionEvent.ACTION_MOVE) &&
+            viewBinding.appbarTop.isVisible
+        ) {
+            val x = ev.rawX.toInt()
+            val y = ev.rawY.toInt()
+            if (viewBinding.appbarTop.hasGlobalPoint(x, y) ||
+                viewBinding.toolbarDocked?.hasGlobalPoint(x, y) == true
+            ) {
+                scheduleHideUi()
+            }
+        }
         if (!viewBinding.timerControl.hasGlobalPoint(ev.rawX.toInt(), ev.rawY.toInt())) {
             scrollTimer.onTouchEvent(ev)
         }
@@ -376,6 +410,9 @@ class ReaderActivity :
     }
 
     private fun setUiIsVisible(isUiVisible: Boolean) {
+        if (!isUiVisible) {
+            uiHandler.removeCallbacks(hideUiRunnable)
+        }
         if (viewBinding.appbarTop.isVisible != isUiVisible) {
             if (isAnimationsEnabled) {
                 val transition = TransitionSet()
@@ -396,6 +433,11 @@ class ReaderActivity :
             systemUiController.setSystemUiVisible(isUiVisible || !isFullscreen)
             viewBinding.root.requestApplyInsets()
         }
+    }
+
+    private fun scheduleHideUi(delayMs: Long = AUTO_HIDE_DELAY_MS) {
+        uiHandler.removeCallbacks(hideUiRunnable)
+        uiHandler.postDelayed(hideUiRunnable, delayMs)
     }
 
     override fun onApplyWindowInsets(v: View, insets: WindowInsetsCompat): WindowInsetsCompat {
@@ -446,7 +488,13 @@ class ReaderActivity :
     }
 
     override fun toggleUiVisibility() {
-        setUiIsVisible(!viewBinding.appbarTop.isVisible)
+        val show = !viewBinding.appbarTop.isVisible
+        setUiIsVisible(show)
+        if (show) {
+            scheduleHideUi()
+        } else {
+            uiHandler.removeCallbacks(hideUiRunnable)
+        }
     }
 
     override fun isReaderResumed(): Boolean {
@@ -455,7 +503,13 @@ class ReaderActivity :
     }
 
     override fun onBookmarkClick() {
-        viewModel.toggleBookmark()
+        if (viewModel.content.value.pages.isNotEmpty()) {
+            viewModel.toggleBookmark()
+        }
+    }
+
+    override fun openPagesSheet() {
+        AppRouter.from(this)?.showChapterPagesSheet()
     }
 
     override fun onSavePageClick() {
@@ -502,8 +556,10 @@ class ReaderActivity :
         viewBinding.infoBar.update(uiState)
         if (uiState == null) {
             supportActionBar?.subtitle = null
-            viewBinding.actionsView.setSliderValue(0, 1)
+            viewBinding.actionsView.setSliderValue(0, 0)
             viewBinding.actionsView.isSliderEnabled = false
+            uiHandler.removeCallbacks(showEndCardRunnable)
+            viewBinding.endOfChapterCard.isGone = true
             return
         }
         val chapterTitle = uiState.getChapterTitle(resources)
@@ -524,11 +580,36 @@ class ReaderActivity :
                 max = uiState.totalPages - 1,
             )
         } else {
-            viewBinding.actionsView.setSliderValue(0, 1)
+            viewBinding.actionsView.setSliderValue(0, 0)
         }
         viewBinding.actionsView.isSliderEnabled = uiState.isSliderAvailable()
         viewBinding.actionsView.isNextEnabled = uiState.hasNextChapter()
         viewBinding.actionsView.isPrevEnabled = uiState.hasPreviousChapter()
+        updateEndOfChapterCard(uiState)
+    }
+
+    private fun updateEndOfChapterCard(state: ReaderUiState) {
+        val isEnd = state.isAtChapterEnd && state.nextChapter != null
+        pendingEndState = state
+        uiHandler.removeCallbacks(showEndCardRunnable)
+        if (isEnd) {
+            // Wait for the chapter toast to expire so the two overlays do not stack
+            val delay = if (settings.isReaderChapterToastEnabled) END_CARD_DELAY_MS else 0L
+            uiHandler.postDelayed(showEndCardRunnable, delay)
+        } else {
+            viewBinding.endOfChapterCard.isGone = true
+        }
+    }
+
+    private fun showEndOfChapterCard() {
+        val state = pendingEndState ?: return
+        if (!state.isAtChapterEnd || state.nextChapter == null) {
+            viewBinding.endOfChapterCard.isGone = true
+            return
+        }
+        viewBinding.textEndChapter.text = state.getNextChapterTitle(resources)
+            ?: getString(R.string.next_chapter)
+        viewBinding.endOfChapterCard.isVisible = true
     }
 
     private fun updateScrollTimerButton() {
@@ -589,5 +670,7 @@ class ReaderActivity :
     companion object {
 
         private const val TOAST_DURATION = 2000L
+        private const val AUTO_HIDE_DELAY_MS = 4000L
+        private const val END_CARD_DELAY_MS = 2200L
     }
 }

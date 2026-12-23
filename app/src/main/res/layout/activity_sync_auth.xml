@@ -39,7 +39,8 @@
 			android:layout_width="match_parent"
 			android:layout_height="wrap_content"
 			android:orientation="vertical"
-			android:paddingHorizontal="@dimen/screen_padding"
+			android:paddingStart="@dimen/screen_padding"
+			android:paddingEnd="@dimen/screen_padding"
 			android:paddingBottom="@dimen/screen_padding">
 
 			<TextView

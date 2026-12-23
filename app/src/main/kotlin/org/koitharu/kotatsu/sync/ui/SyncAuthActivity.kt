@@ -75,6 +75,9 @@ class SyncAuthActivity : BaseActivity<ActivitySyncAuthBinding>(), View.OnClickLi
 		supportFragmentManager.setFragmentResultListener(SyncHostDialogFragment.REQUEST_KEY, this, this)
 		if (savedInstanceState == null) {
 			setPage(PAGE_EMAIL)
+			if (viewModel.syncURL.value.isBlank()) {
+				SyncHostDialogFragment.show(supportFragmentManager, null)
+			}
 		} else {
 			pageBackCallback.update()
 		}
@@ -104,8 +107,10 @@ class SyncAuthActivity : BaseActivity<ActivitySyncAuthBinding>(), View.OnClickLi
 			}
 
 			R.id.button_next -> {
-				setPage(PAGE_PASSWORD)
-				viewBinding.editPassword.requestFocus()
+				if (checkSyncUrl()) {
+					setPage(PAGE_PASSWORD)
+					viewBinding.editPassword.requestFocus()
+				}
 			}
 
 			R.id.button_back -> {
@@ -114,10 +119,12 @@ class SyncAuthActivity : BaseActivity<ActivitySyncAuthBinding>(), View.OnClickLi
 			}
 
 			R.id.button_done -> {
-				viewModel.obtainToken(
-					email = viewBinding.editEmail.text.toString().trim(),
-					password = viewBinding.editPassword.text.toString(),
-				)
+				if (checkSyncUrl()) {
+					viewModel.obtainToken(
+						email = viewBinding.editEmail.text.toString().trim(),
+						password = viewBinding.editPassword.text.toString(),
+					)
+				}
 			}
 
 			R.id.button_settings -> {
@@ -129,6 +136,7 @@ class SyncAuthActivity : BaseActivity<ActivitySyncAuthBinding>(), View.OnClickLi
 	override fun onFragmentResult(requestKey: String, result: Bundle) {
 		val syncURL = result.getString(SyncHostDialogFragment.KEY_SYNC_URL) ?: return
 		viewModel.syncURL.value = syncURL
+		afterTextChanged(null)
 	}
 
 	override fun finish() {
@@ -142,10 +150,21 @@ class SyncAuthActivity : BaseActivity<ActivitySyncAuthBinding>(), View.OnClickLi
 
 	override fun afterTextChanged(s: Editable?) {
 		val isLoading = viewModel.isLoading.value
+		val isSyncUrlConfigured = viewModel.syncURL.value.isNotBlank()
 		val email = viewBinding.editEmail.text?.trim()?.toString()
 		val password = viewBinding.editPassword.text?.toString()
-		viewBinding.buttonNext.isEnabled = !isLoading && !email.isNullOrEmpty() && regexEmail.matches(email)
-		viewBinding.buttonDone.isEnabled = !isLoading && password != null && password.length >= PASSWORD_MIN_LENGTH
+		viewBinding.buttonNext.isEnabled = !isLoading && isSyncUrlConfigured
+			&& !email.isNullOrEmpty() && regexEmail.matches(email)
+		viewBinding.buttonDone.isEnabled = !isLoading && isSyncUrlConfigured
+			&& password != null && password.length >= PASSWORD_MIN_LENGTH
+	}
+
+	private fun checkSyncUrl(): Boolean {
+		if (viewModel.syncURL.value.isNotBlank()) {
+			return true
+		}
+		SyncHostDialogFragment.show(supportFragmentManager, null)
+		return false
 	}
 
 	private fun onLoadingStateChanged(isLoading: Boolean) {

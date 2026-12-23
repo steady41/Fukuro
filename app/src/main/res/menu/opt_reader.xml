@@ -10,4 +10,40 @@
 		android:visible="false"
 		app:showAsAction="always" />
 
+	<item
+		android:id="@+id/action_reader_bookmark"
+		android:icon="@drawable/ic_bookmark"
+		android:title="@string/bookmark_add"
+		app:showAsAction="always" />
+
+	<item
+		android:id="@+id/action_reader_pages"
+		android:icon="@drawable/ic_grid"
+		android:title="@string/pages"
+		app:showAsAction="never" />
+
+	<item
+		android:id="@+id/action_reader_settings"
+		android:icon="@drawable/ic_settings"
+		android:title="@string/options"
+		app:showAsAction="never" />
+
+	<item
+		android:id="@+id/action_reader_save_page"
+		android:icon="@drawable/ic_save"
+		android:title="@string/save_page"
+		app:showAsAction="never" />
+
+	<item
+		android:id="@+id/action_reader_rotation"
+		android:icon="@drawable/ic_screen_rotation"
+		android:title="@string/screen_orientation"
+		app:showAsAction="never" />
+
+	<item
+		android:id="@+id/action_reader_timer"
+		android:icon="@drawable/ic_timer"
+		android:title="@string/automatic_scroll"
+		app:showAsAction="never" />
+
 </menu>

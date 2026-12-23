@@ -7,6 +7,7 @@ import androidx.fragment.app.viewModels
 import androidx.preference.ListPreference
 import androidx.preference.Preference
 import androidx.preference.TwoStatePreference
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import dagger.hilt.android.AndroidEntryPoint
 import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.core.nav.router
@@ -36,6 +37,14 @@ class SourcesSettingsFragment : BasePreferenceFragment(R.string.remote_sources),
             entryValues = TriStateOption.entries.names()
             setDefaultValueCompat(TriStateOption.ASK.name)
         }
+		findPreference<TwoStatePreference>(AppSettings.KEY_SOURCES_ENABLED_ALL)?.setOnPreferenceChangeListener { pref, newValue ->
+			if (newValue == true) {
+				showEnableAllSourcesConfirmation(pref as TwoStatePreference)
+				false
+			} else {
+				true
+			}
+		}
 	}
 
 	override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
@@ -94,5 +103,14 @@ class SourcesSettingsFragment : BasePreferenceFragment(R.string.remote_sources),
 
 	private fun updateEnableAllDependencies() {
 		findPreference<Preference>(AppSettings.KEY_SOURCES_CATALOG)?.isEnabled = !settings.isAllSourcesEnabled
+	}
+
+	private fun showEnableAllSourcesConfirmation(preference: TwoStatePreference) {
+		MaterialAlertDialogBuilder(requireContext())
+			.setTitle(R.string.enable_all_sources)
+			.setMessage(R.string.enable_all_sources_summary)
+			.setPositiveButton(R.string.enable) { _, _ -> preference.isChecked = true }
+			.setNegativeButton(android.R.string.cancel, null)
+			.show()
 	}
 }

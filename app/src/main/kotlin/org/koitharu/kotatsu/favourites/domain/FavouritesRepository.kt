@@ -209,14 +209,17 @@ class FavouritesRepository @Inject constructor(
 		db.getFavouriteCategoriesDao().updateTracking(id, isTrackingEnabled)
 	}
 
-	suspend fun removeCategories(ids: Collection<Long>) {
+	suspend fun removeCategories(ids: Collection<Long>): ReversibleHandle {
+		val categoryIds = ids.toList()
+		val deletedAt = System.currentTimeMillis()
 		db.withTransaction {
-			for (id in ids) {
-				db.getFavouritesDao().deleteAll(id)
-				db.getFavouriteCategoriesDao().delete(id)
+			for (id in categoryIds) {
+				db.getFavouritesDao().deleteAll(id, deletedAt)
+				db.getFavouriteCategoriesDao().delete(id, deletedAt)
 			}
 			db.getChaptersDao().gc()
 		}
+		return ReversibleHandle { restoreCategories(categoryIds, deletedAt) }
 	}
 
 	suspend fun setCategoryOrder(id: Long, order: ListSortOrder) {
@@ -296,6 +299,15 @@ class FavouritesRepository @Inject constructor(
 		db.withTransaction {
 			for (id in ids) {
 				db.getFavouritesDao().recover(mangaId = id, categoryId = categoryId)
+			}
+		}
+	}
+
+	private suspend fun restoreCategories(ids: Collection<Long>, deletedAt: Long) {
+		db.withTransaction {
+			for (id in ids) {
+				db.getFavouriteCategoriesDao().recover(id, deletedAt)
+				db.getFavouritesDao().recoverAll(id, deletedAt)
 			}
 		}
 	}

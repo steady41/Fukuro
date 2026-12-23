@@ -38,7 +38,7 @@ fun downloadItemAD(
 		override fun onClick(v: View) {
 			when (v.id) {
 				R.id.button_cancel -> listener.onCancelClick(item)
-				R.id.button_resume -> listener.onResumeClick(item)
+				R.id.button_resume -> if (item.canRetry) listener.onRetryClick(item) else listener.onResumeClick(item)
 				R.id.button_skip -> listener.onSkipClick(item)
 				R.id.button_skip_all -> listener.onSkipAllClick(item)
 				R.id.button_pause -> listener.onPauseClick(item)
@@ -123,11 +123,19 @@ fun downloadItemAD(
 				binding.progressBar.isEnabled = !item.isPaused
 				binding.progressBar.setProgressCompat(item.progress, payloads.isNotEmpty())
 				binding.textViewPercent.text = percentPattern.format((item.percent * 100f).format(1))
-				binding.textViewPercent.isVisible = true
+				binding.textViewPercent.isVisible = !item.isIndeterminate
 				binding.textViewDetails.textAndVisible = when {
 					item.isPaused -> item.getErrorMessage(context)
 					item.isStuck -> context.getString(R.string.stuck)
-					else -> item.getEtaString()
+					else -> item.getEtaString() ?: if (item.chaptersDownloaded > 0) {
+						context.resources.getQuantityStringSafe(
+							R.plurals.chapters,
+							item.chaptersDownloaded,
+							item.chaptersDownloaded,
+						)
+					} else {
+						null
+					}
 				}
 				binding.buttonCancel.isVisible = true
 				binding.buttonResume.isVisible = item.isPaused
@@ -168,7 +176,8 @@ fun downloadItemAD(
 				binding.textViewPercent.isVisible = false
 				binding.textViewDetails.textAndVisible = item.getErrorMessage(context)
 				binding.buttonCancel.isVisible = false
-				binding.buttonResume.isVisible = false
+				binding.buttonResume.isVisible = item.canRetry
+				binding.buttonResume.setText(R.string.retry)
 				binding.buttonSkip.isVisible = false
 				binding.buttonSkipAll.isVisible = false
 				binding.buttonPause.isVisible = false

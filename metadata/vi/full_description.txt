@@ -1,4 +1,6 @@
-Kotatsu là một ứng dụng đọc truyện mã nguồn mở miễn phí dành cho các thiết bị Android
+Fukuro là một ứng dụng đọc truyện mã nguồn mở miễn phí dành cho các thiết bị Android
+
+Fukuro là một bản fork độc lập của dự án mã nguồn mở Kotatsu.
 
 
 Các tính năng chính:

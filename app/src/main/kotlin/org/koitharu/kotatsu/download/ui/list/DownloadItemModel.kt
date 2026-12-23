@@ -35,7 +35,7 @@ data class DownloadItemModel(
 ) : ListModel, Comparable<DownloadItemModel> {
 
 	val percent: Float
-		get() = if (max > 0) progress / max.toFloat() else 0f
+		get() = if (max > 0) progress.coerceIn(0, max) / max.toFloat() else 0f
 
 	val hasEta: Boolean
 		get() = workState == WorkInfo.State.RUNNING && !isPaused && eta > 0L
@@ -45,6 +45,9 @@ data class DownloadItemModel(
 
 	val canResume: Boolean
 		get() = workState == WorkInfo.State.RUNNING && isPaused
+
+	val canRetry: Boolean
+		get() = workState == WorkInfo.State.FAILED
 
 	fun getEtaString(): CharSequence? = if (hasEta) {
 		DateUtils.getRelativeTimeSpanString(

@@ -31,7 +31,8 @@
 				android:layout_height="wrap_content"
 				android:gravity="center_vertical"
 				android:orientation="horizontal"
-				android:paddingHorizontal="@dimen/screen_padding">
+				android:paddingStart="@dimen/screen_padding"
+				android:paddingEnd="@dimen/screen_padding">
 
 				<TextView
 					android:id="@+id/textView_title"
@@ -59,14 +60,16 @@
 				android:layout_width="match_parent"
 				android:layout_height="240dp"
 				android:layout_marginTop="12dp"
-				android:paddingHorizontal="@dimen/screen_padding" />
+				android:paddingStart="@dimen/screen_padding"
+				android:paddingEnd="@dimen/screen_padding" />
 
 			<TextView
 				android:id="@+id/textView_start"
 				android:layout_width="match_parent"
 				android:layout_height="wrap_content"
 				android:layout_marginTop="2dp"
-				android:paddingHorizontal="@dimen/screen_padding"
+				android:paddingStart="@dimen/screen_padding"
+				android:paddingEnd="@dimen/screen_padding"
 				android:textAppearance="?textAppearanceLabelSmall"
 				tools:text="Week ago" />
 
@@ -76,7 +79,8 @@
 				android:layout_width="match_parent"
 				android:layout_height="wrap_content"
 				android:layout_marginTop="12dp"
-				android:paddingHorizontal="@dimen/screen_padding"
+				android:paddingStart="@dimen/screen_padding"
+				android:paddingEnd="@dimen/screen_padding"
 				android:textAppearance="?textAppearanceBodyMedium"
 				tools:text="Total pages read: 250" />
 

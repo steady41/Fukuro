@@ -8,6 +8,8 @@ import android.os.Build
 import androidx.annotation.RequiresApi
 import androidx.core.graphics.createBitmap
 import com.davemorrissey.labs.subscaleview.decoder.ImageDecodeException
+import okio.BufferedSource
+import okio.ByteString.Companion.encodeUtf8
 import okio.IOException
 import okio.buffer
 import okio.source
@@ -29,11 +31,16 @@ object BitmapDecoderCompat {
 
 	private const val FORMAT_AVIF = "avif"
 
+	private val FTYP_BOX = "ftyp".encodeUtf8()
+	private val AVIF_BRANDS = setOf("avif".encodeUtf8(), "avis".encodeUtf8())
+	private const val FTYP_MIN_SIZE = 16L
+	private const val FTYP_MAX_SIZE = 256L
+
 	@Blocking
 	fun decode(file: File): Bitmap = when (val format = probeMimeType(file)?.subtype) {
 		FORMAT_AVIF -> file.source().buffer().use { decodeAvif(it.readByteBuffer()) }
 		else -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-			ImageDecoder.decodeBitmap(ImageDecoder.createSource(file))
+			ImageDecoder.decodeBitmap(ImageDecoder.createSource(file), DecoderConfigListener(isMutable = false))
 		} else {
 			checkBitmapNotNull(BitmapFactory.decodeFile(file.absolutePath), format)
 		}
@@ -69,6 +76,33 @@ object BitmapDecoderCompat {
 	} catch (e: IOException) {
 		e.printStackTraceDebug()
 		null
+	}
+
+	/**
+	 * Checks the brands of the opening `ftyp` box without consuming [source].
+	 * HEIC shares this container, so the box alone says nothing: only the brands tell an AVIF apart.
+	 */
+	fun isAvif(source: BufferedSource): Boolean {
+		val peek = source.peek()
+		if (!peek.request(8)) {
+			return false
+		}
+		val size = peek.readInt().toLong() and 0xFFFFFFFFL
+		if (peek.readByteString(4) != FTYP_BOX || size !in FTYP_MIN_SIZE..FTYP_MAX_SIZE || !peek.request(size - 8)) {
+			return false
+		}
+		val majorBrand = peek.readByteString(4)
+		if (majorBrand in AVIF_BRANDS) {
+			return true
+		}
+		peek.skip(4) // minor version
+		var brandsCount = ((size - FTYP_MIN_SIZE) / 4).toInt()
+		while (brandsCount-- > 0) {
+			if (peek.readByteString(4) in AVIF_BRANDS) {
+				return true
+			}
+		}
+		return false
 	}
 
 	@Blocking
@@ -117,6 +151,9 @@ object BitmapDecoderCompat {
 			source: ImageDecoder.Source
 		) {
 			decoder.isMutableRequired = isMutable
+			// The decoded bitmap is modified, compressed or drawn by a custom view,
+			// so it must not be a hardware bitmap
+			decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
 		}
 	}
 }

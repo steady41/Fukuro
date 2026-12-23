@@ -41,7 +41,8 @@ class CheckNewChaptersUseCase @Inject constructor(
 	}
 
 	suspend operator fun invoke(track: MangaTracking): MangaUpdates = mutex.withLock(track.manga.id) {
-		invokeImpl(track)
+		// Re-read the track: a concurrent check may have already consumed these chapters
+		invokeImpl(repository.getTrackOrNull(track.manga) ?: track)
 	}
 
 	suspend operator fun invoke(manga: Manga, currentChapterId: Long) = mutex.withLock(manga.id) {
@@ -81,7 +82,12 @@ class CheckNewChaptersUseCase @Inject constructor(
 			error = error,
 		)
 	}.also { updates ->
-		repository.saveUpdates(updates)
+		runCatchingCancellable {
+			repository.saveUpdates(updates)
+		}.onFailure { e ->
+			// A broken source must not abort checking of the remaining tracks
+			e.printStackTraceDebug()
+		}
 	}
 
 	private suspend fun getBranch(manga: Manga, trackChapterId: Long): String? {

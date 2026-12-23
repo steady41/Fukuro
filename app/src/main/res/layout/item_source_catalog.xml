@@ -66,10 +66,10 @@
 		android:layout_width="wrap_content"
 		android:layout_height="wrap_content"
 		android:background="?selectableItemBackgroundBorderless"
-		android:contentDescription="@string/add"
+		android:contentDescription="@string/enable_source"
 		android:padding="@dimen/margin_normal"
 		android:scaleType="center"
 		android:src="@drawable/ic_add"
-		android:tooltipText="@string/add" />
+		android:tooltipText="@string/enable_source" />
 
 </LinearLayout>

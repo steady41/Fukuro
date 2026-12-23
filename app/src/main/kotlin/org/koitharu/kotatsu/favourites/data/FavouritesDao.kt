@@ -174,14 +174,19 @@ abstract class FavouritesDao : MangaQueryBuilder.ConditionCallback {
 		deletedAt = System.currentTimeMillis(),
 	)
 
-	suspend fun deleteAll(categoryId: Long) = setDeletedAtAll(
+	suspend fun deleteAll(categoryId: Long, deletedAt: Long = System.currentTimeMillis()) = setDeletedAtAll(
 		categoryId = categoryId,
-		deletedAt = System.currentTimeMillis(),
+		deletedAt = deletedAt,
 	)
 
 	suspend fun recover(mangaId: Long) = setDeletedAt(
 		mangaId = mangaId,
 		deletedAt = 0L,
+	)
+
+	suspend fun recoverAll(categoryId: Long, deletedAt: Long) = setRecoveredAll(
+		categoryId = categoryId,
+		deletedAt = deletedAt,
 	)
 
 	suspend fun recover(categoryId: Long, mangaId: Long) = setDeletedAt(
@@ -213,6 +218,9 @@ abstract class FavouritesDao : MangaQueryBuilder.ConditionCallback {
 
 	@Query("UPDATE favourites SET deleted_at = :deletedAt WHERE category_id = :categoryId AND deleted_at = 0")
 	protected abstract suspend fun setDeletedAtAll(categoryId: Long, deletedAt: Long)
+
+	@Query("UPDATE favourites SET deleted_at = 0 WHERE category_id = :categoryId AND deleted_at = :deletedAt")
+	protected abstract suspend fun setRecoveredAll(categoryId: Long, deletedAt: Long)
 
 	private fun getOrderBy(sortOrder: ListSortOrder) = when (sortOrder) {
 		ListSortOrder.RATING -> "manga.rating DESC"

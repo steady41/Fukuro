@@ -11,6 +11,9 @@ import dagger.Reusable
 import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.backups.ui.periodical.PeriodicalBackupSettingsFragment
 import org.koitharu.kotatsu.core.LocalizedAppContext
+import org.koitharu.kotatsu.core.prefs.AppSettings
+import org.koitharu.kotatsu.scrobbling.common.domain.model.ScrobblerService
+import org.koitharu.kotatsu.scrobbling.common.ui.ScrobblerAuthHelper
 import org.koitharu.kotatsu.settings.AppearanceSettingsFragment
 import org.koitharu.kotatsu.settings.DownloadsSettingsFragment
 import org.koitharu.kotatsu.settings.ProxySettingsFragment
@@ -19,7 +22,6 @@ import org.koitharu.kotatsu.settings.ServicesSettingsFragment
 import org.koitharu.kotatsu.settings.StorageAndNetworkSettingsFragment
 import org.koitharu.kotatsu.settings.SuggestionsSettingsFragment
 import org.koitharu.kotatsu.settings.about.AboutSettingsFragment
-import org.koitharu.kotatsu.settings.discord.DiscordSettingsFragment
 import org.koitharu.kotatsu.settings.sources.SourcesSettingsFragment
 import org.koitharu.kotatsu.settings.tracker.TrackerSettingsFragment
 import org.koitharu.kotatsu.settings.userdata.BackupsSettingsFragment
@@ -30,6 +32,7 @@ import javax.inject.Inject
 @SuppressLint("RestrictedApi")
 class SettingsSearchHelper @Inject constructor(
     @LocalizedAppContext private val context: Context,
+    private val scrobblerAuthHelper: ScrobblerAuthHelper,
 ) {
 
     fun inflatePreferences(): List<SettingsItem> {
@@ -73,19 +76,7 @@ class SettingsSearchHelper @Inject constructor(
             listOf(context.getString(R.string.services)),
             SuggestionsSettingsFragment::class.java,
         )
-        preferenceManager.inflateTo(
-            result,
-            R.xml.pref_discord,
-            listOf(context.getString(R.string.services)),
-            DiscordSettingsFragment::class.java,
-        )
-        preferenceManager.inflateTo(
-            result,
-            R.xml.pref_sources,
-            listOf(),
-            SourcesSettingsFragment::class.java,
-        )
-        return result
+        return result.distinctBy { it.key to it.fragmentClass }
     }
 
     private fun PreferenceManager.inflateTo(
@@ -109,6 +100,9 @@ class SettingsSearchHelper @Inject constructor(
         fragmentClass: Class<out PreferenceFragmentCompat>
     ): Unit = repeat(preferenceCount) { i ->
         val pref = this[i]
+        if (!pref.isVisible || isHiddenAtRuntime(pref.key)) {
+            return@repeat
+        }
         if (pref is PreferenceScreen) {
             val screenTitle = pref.title?.toString()
             pref.inflateTo(
@@ -126,5 +120,21 @@ class SettingsSearchHelper @Inject constructor(
                 ),
             )
         }
+    }
+
+    /**
+     * Mirrors the visibility rule of [ServicesSettingsFragment]: a scrobbler preference is hidden
+     * when the service is neither authorized nor configured. Search indexes the XML statically,
+     * so this has to be checked at runtime.
+     */
+    private fun isHiddenAtRuntime(key: String?): Boolean {
+        val scrobbler = when (key) {
+            AppSettings.KEY_SHIKIMORI -> ScrobblerService.SHIKIMORI
+            AppSettings.KEY_ANILIST -> ScrobblerService.ANILIST
+            AppSettings.KEY_MAL -> ScrobblerService.MAL
+            AppSettings.KEY_KITSU -> ScrobblerService.KITSU
+            else -> return false
+        }
+        return !scrobblerAuthHelper.isAuthorized(scrobbler) && !scrobblerAuthHelper.isConfigured(scrobbler)
     }
 }

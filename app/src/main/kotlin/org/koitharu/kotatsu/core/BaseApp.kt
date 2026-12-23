@@ -108,8 +108,6 @@ open class BaseApp : Application(), Configuration.Provider {
 			if (errorReportUrl.isNotBlank()) {
 				httpSender {
 					uri = errorReportUrl
-					basicAuthLogin = getString(R.string.acra_login)
-					basicAuthPassword = getString(R.string.acra_password)
 					httpMethod = HttpSender.Method.POST
 				}
 			}

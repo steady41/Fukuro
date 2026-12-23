@@ -6,6 +6,7 @@ import android.view.View
 import android.view.ViewGroup
 import androidx.core.view.WindowInsetsCompat
 import androidx.fragment.app.viewModels
+import com.google.android.material.snackbar.Snackbar
 import dagger.hilt.android.AndroidEntryPoint
 import io.noties.markwon.Markwon
 import kotlinx.coroutines.Dispatchers
@@ -13,11 +14,11 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import org.koitharu.kotatsu.R
-import org.koitharu.kotatsu.core.exceptions.resolve.DialogErrorObserver
 import org.koitharu.kotatsu.core.ui.BaseFragment
 import org.koitharu.kotatsu.core.util.ext.consumeAll
 import org.koitharu.kotatsu.core.util.ext.container
 import org.koitharu.kotatsu.core.util.ext.end
+import org.koitharu.kotatsu.core.util.ext.getDisplayMessage
 import org.koitharu.kotatsu.core.util.ext.observe
 import org.koitharu.kotatsu.core.util.ext.observeEvent
 import org.koitharu.kotatsu.core.util.ext.showOrHide
@@ -40,12 +41,20 @@ class ChangelogFragment : BaseFragment<FragmentChangelogBinding>() {
 		viewModel.isLoading.observe(viewLifecycleOwner) {
 			binding.progressBar.showOrHide(it)
 		}
-		viewModel.onError.observeEvent(viewLifecycleOwner, DialogErrorObserver(binding.root, this))
+		viewModel.onError.observeEvent(viewLifecycleOwner) { error ->
+			Snackbar.make(binding.root, error.getDisplayMessage(resources), Snackbar.LENGTH_LONG)
+				.setAction(R.string.retry) { viewModel.retry() }
+				.show()
+		}
 		viewModel.changelog.filterNotNull()
 			.map { markwon.toMarkdown(it) }
 			.flowOn(Dispatchers.Default)
-			.observe(viewLifecycleOwner) {
-				markwon.setParsedMarkdown(binding.textViewContent, it)
+			.observe(viewLifecycleOwner) { markdown ->
+				if (markdown.isBlank()) {
+					binding.textViewContent.setText(R.string.nothing_found)
+				} else {
+					markwon.setParsedMarkdown(binding.textViewContent, markdown)
+				}
 			}
 	}
 

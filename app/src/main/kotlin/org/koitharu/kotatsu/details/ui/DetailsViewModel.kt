@@ -87,6 +87,9 @@ class DetailsViewModel @Inject constructor(
 	private var loadingJob: Job
 	val mangaId = intent.mangaId
 
+	override val isChapterFiltersEnabled: Boolean
+		get() = true
+
 	init {
 		mangaDetails.value = intent.manga?.let { MangaDetails(it) }
 	}

@@ -67,7 +67,6 @@ import org.koitharu.kotatsu.reader.domain.DetectReaderModeUseCase
 import org.koitharu.kotatsu.reader.domain.PageLoader
 import org.koitharu.kotatsu.reader.ui.config.ReaderSettings
 import org.koitharu.kotatsu.reader.ui.pager.ReaderUiState
-import org.koitharu.kotatsu.scrobbling.discord.ui.DiscordRpc
 import org.koitharu.kotatsu.stats.domain.StatsCollector
 import java.time.Instant
 import javax.inject.Inject
@@ -89,7 +88,6 @@ class ReaderViewModel @Inject constructor(
     private val historyUpdateUseCase: HistoryUpdateUseCase,
     private val detectReaderModeUseCase: DetectReaderModeUseCase,
     private val statsCollector: StatsCollector,
-    private val discordRpc: DiscordRpc,
     @LocalStorageChanges localStorageChanges: SharedFlow<LocalManga?>,
     interactor: DetailsInteractor,
     deleteLocalMangaUseCase: DeleteLocalMangaUseCase,
@@ -222,11 +220,9 @@ class ReaderViewModel @Inject constructor(
     }
 
     fun onStop() {
-        discordRpc.clearRpc()
     }
 
     fun onIdle() {
-        discordRpc.setIdle()
     }
 
     fun switchMode(newMode: ReaderMode) {
@@ -342,13 +338,21 @@ class ReaderViewModel @Inject constructor(
             if (pages.size != content.value.pages.size) {
                 return@launchJob // TODO
             }
-            val centerPos = (lowerPos + upperPos) / 2
-            pages.getOrNull(centerPos)?.let { page ->
+            val centerPage = pages.getOrNull((lowerPos + upperPos) / 2)
+            val upperPage = pages.getOrNull(upperPos)
+            centerPage?.let { page ->
                 readingState.update { cs ->
                     cs?.copy(chapterId = page.chapterId, page = page.index)
                 }
             }
-            notifyStateChanged()
+            val lastVisiblePage = when {
+                centerPage == null -> -1
+                upperPage == null -> centerPage.index
+                upperPage.chapterId == centerPage.chapterId -> upperPage.index
+                // upper page belongs to the next chapter, so the current one is visible till its end
+                else -> centerPage.index
+            }
+            notifyStateChanged(lastVisiblePage)
             if (pages.isEmpty() || loadingJob?.isActive == true) {
                 return@launchJob
             }
@@ -506,25 +510,28 @@ class ReaderViewModel @Inject constructor(
     }
 
     @WorkerThread
-    private fun notifyStateChanged() {
+    private fun notifyStateChanged(lastVisiblePage: Int = -1) {
         val state = getCurrentState() ?: return
         val chapter = chaptersLoader.peekChapter(state.chapterId) ?: return
         val m = mangaDetails.value ?: return
-        val chapterIndex = m.chapters[chapter.branch]?.indexOfFirst { it.id == chapter.id } ?: -1
+        val chapters = m.chapters[chapter.branch]
+        val chapterIndex = chapters?.indexOfFirst { it.id == chapter.id } ?: -1
+        val totalPages = chaptersLoader.getPagesCount(chapter.id)
         val newState = ReaderUiState(
             mangaName = m.toManga().title,
             chapter = chapter,
             chapterIndex = chapterIndex,
-            chaptersTotal = m.chapters[chapter.branch].sizeOrZero(),
-            totalPages = chaptersLoader.getPagesCount(chapter.id),
+            chaptersTotal = chapters.sizeOrZero(),
+            totalPages = totalPages,
             currentPage = state.page,
             percent = computePercent(state.chapterId, state.page),
             incognito = isIncognitoMode.value == true,
+            nextChapter = if (chapterIndex >= 0) chapters?.getOrNull(chapterIndex + 1) else null,
+            isAtChapterEnd = totalPages > 0 && maxOf(state.page, lastVisiblePage) >= totalPages - 1,
         )
         uiState.value = newState
         if (isIncognitoMode.value == false) {
             statsCollector.onStateChanged(m.id, state)
-            discordRpc.updateRpc(m.toManga(), newState)
         }
     }
 

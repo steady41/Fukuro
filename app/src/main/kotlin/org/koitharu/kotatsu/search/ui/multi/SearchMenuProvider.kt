@@ -28,6 +28,8 @@ class SearchMenuProvider(
 				SearchKind.TAG -> R.id.action_kind_tag
 			},
 		)?.isChecked = true
+		menu.findItem(R.id.action_filter_pinned_only)?.isChecked = viewModel.pinnedOnly.value
+		menu.findItem(R.id.action_filter_hide_empty)?.isChecked = viewModel.hideEmpty.value
 	}
 
 	override fun onMenuItemSelected(menuItem: MenuItem): Boolean {

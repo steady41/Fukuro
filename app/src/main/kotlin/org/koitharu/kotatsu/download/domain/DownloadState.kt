@@ -28,7 +28,7 @@ data class DownloadState(
 
 	val progress: Int = totalPages * currentChapter + currentPage + 1
 
-	val percent: Float = if (max > 0) progress.toFloat() / max else PROGRESS_NONE
+	val percent: Float = if (max > 0) progress.coerceIn(0, max).toFloat() / max else PROGRESS_NONE
 
 	val isFinalState: Boolean
 		get() = localManga != null || (error != null && !isPaused)

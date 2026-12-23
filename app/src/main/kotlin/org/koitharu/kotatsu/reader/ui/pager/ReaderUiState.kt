@@ -13,6 +13,8 @@ data class ReaderUiState(
 	val totalPages: Int,
 	val percent: Float,
 	val incognito: Boolean,
+	val nextChapter: MangaChapter? = null,
+	val isAtChapterEnd: Boolean = false,
 ) {
 
 	val chapterNumber: Int
@@ -25,4 +27,9 @@ data class ReaderUiState(
 	fun isSliderAvailable(): Boolean = totalPages > 1 && currentPage < totalPages
 
 	fun getChapterTitle(resources: Resources) = chapter.getLocalizedTitle(resources, chapterIndex)
+
+	fun getNextChapterTitle(resources: Resources) = nextChapter?.getLocalizedTitle(
+		resources,
+		chapterIndex + 1,
+	)
 }

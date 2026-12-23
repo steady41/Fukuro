@@ -28,7 +28,7 @@ class DownloadTask(
 		allowMeteredNetwork = data.getBoolean(ALLOW_METERED, true),
 	)
 
-	fun toData(): Data = Data.Builder()
+	fun toData(isPaused: Boolean = this.isPaused): Data = Data.Builder()
 		.putLong(MANGA_ID, mangaId)
 		.putBoolean(START_PAUSED, isPaused)
 		.putBoolean(IS_SILENT, isSilent)

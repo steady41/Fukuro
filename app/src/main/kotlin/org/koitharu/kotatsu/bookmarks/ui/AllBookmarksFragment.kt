@@ -100,6 +100,7 @@ class AllBookmarksFragment :
 			lm.spanSizeLookup = spanSizeLookup
 			layoutManager = lm
 			selectionController?.attachToRecyclerView(this)
+			fastScroller.setFastScrollListener(this@AllBookmarksFragment)
 		}
 		viewModel.content.observe(viewLifecycleOwner) {
 			bookmarksAdapter?.setItems(it, spanSizeLookup)

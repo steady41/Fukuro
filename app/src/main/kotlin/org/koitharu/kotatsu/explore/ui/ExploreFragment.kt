@@ -145,7 +145,7 @@ class ExploreFragment :
 		return sourceSelectionController?.onItemContextClick(view, item.id) == true
 	}
 
-	override fun onRetryClick(error: Throwable) = Unit
+	override fun onRetryClick(error: Throwable) = viewModel.retry()
 
 	override fun onEmptyActionClick() = router.openSourcesCatalog()
 

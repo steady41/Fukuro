@@ -16,9 +16,10 @@ import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.plus
+import kotlinx.serialization.json.Json
 import org.koitharu.kotatsu.core.model.MangaSource
 import org.koitharu.kotatsu.core.parser.MangaRepository
 import org.koitharu.kotatsu.core.util.LocaleComparator
@@ -26,6 +27,7 @@ import org.koitharu.kotatsu.core.util.ext.asFlow
 import org.koitharu.kotatsu.core.util.ext.lifecycleScope
 import org.koitharu.kotatsu.core.util.ext.sortedByOrdinal
 import org.koitharu.kotatsu.core.util.ext.sortedWithSafe
+import org.koitharu.kotatsu.filter.data.MangaListFilterSerializer
 import org.koitharu.kotatsu.filter.data.PersistableFilter
 import org.koitharu.kotatsu.filter.data.SavedFiltersRepository
 import org.koitharu.kotatsu.filter.ui.model.FilterProperty
@@ -51,7 +53,7 @@ import javax.inject.Inject
 
 @ViewModelScoped
 class FilterCoordinator @Inject constructor(
-    savedStateHandle: SavedStateHandle,
+    private val savedStateHandle: SavedStateHandle,
     mangaRepositoryFactory: MangaRepository.Factory,
     private val searchRepository: MangaSearchRepository,
     private val savedFiltersRepository: SavedFiltersRepository,
@@ -62,8 +64,14 @@ class FilterCoordinator @Inject constructor(
     private val repository = mangaRepositoryFactory.create(MangaSource(savedStateHandle[RemoteListFragment.ARG_SOURCE]))
     private val sourceLocale = (repository.source as? MangaParserSource)?.locale
 
-    private val currentListFilter = MutableStateFlow(MangaListFilter.EMPTY)
-    private val currentSortOrder = MutableStateFlow(repository.defaultSortOrder)
+    private val currentListFilter = MutableStateFlow(
+        savedStateHandle.get<String>(KEY_LIST_FILTER)?.let { json ->
+            runCatching { Json.decodeFromString(MangaListFilterSerializer, json) }.getOrNull()
+        } ?: MangaListFilter.EMPTY,
+    )
+    private val currentSortOrder = MutableStateFlow(
+        savedStateHandle.get<SortOrder>(KEY_SORT_ORDER) ?: repository.defaultSortOrder,
+    )
 
     private val availableSortOrders = repository.sortOrders
     private val filterOptions = suspendLazy { repository.getFilterOptions() }
@@ -279,7 +287,7 @@ class FilterCoordinator @Inject constructor(
     }.stateIn(coroutineScope, SharingStarted.Lazily, FilterProperty.EMPTY)
 
     fun reset() {
-        currentListFilter.value = MangaListFilter.EMPTY
+        setListFilter(MangaListFilter.EMPTY)
     }
 
     fun snapshot() = Snapshot(
@@ -291,11 +299,21 @@ class FilterCoordinator @Inject constructor(
 
     fun setSortOrder(newSortOrder: SortOrder) {
         currentSortOrder.value = newSortOrder
+        savedStateHandle[KEY_SORT_ORDER] = newSortOrder
         repository.defaultSortOrder = newSortOrder
     }
 
     fun set(value: MangaListFilter) {
+        setListFilter(value)
+    }
+
+    private fun setListFilter(value: MangaListFilter) {
         currentListFilter.value = value
+        savedStateHandle[KEY_LIST_FILTER] = Json.encodeToString(MangaListFilterSerializer, value)
+    }
+
+    private fun updateListFilter(transform: (MangaListFilter) -> MangaListFilter) {
+        setListFilter(currentListFilter.updateAndGet(transform))
     }
 
     fun setAdjusted(value: MangaListFilter) {
@@ -326,7 +344,7 @@ class FilterCoordinator @Inject constructor(
 
     fun setQuery(value: String?) {
         val newQuery = value?.trim()?.nullIfEmpty()
-        currentListFilter.update { oldValue ->
+        updateListFilter { oldValue ->
             if (capabilities.isSearchWithFiltersSupported || newQuery == null) {
                 oldValue.copy(query = newQuery)
             } else {
@@ -336,7 +354,7 @@ class FilterCoordinator @Inject constructor(
     }
 
     fun setLocale(value: Locale?) {
-        currentListFilter.update { oldValue ->
+        updateListFilter { oldValue ->
             oldValue.copy(
                 locale = value,
                 query = oldValue.takeQueryIfSupported(),
@@ -345,7 +363,7 @@ class FilterCoordinator @Inject constructor(
     }
 
     fun setAuthor(value: String?) {
-        currentListFilter.update { oldValue ->
+        updateListFilter { oldValue ->
             oldValue.copy(
                 author = value,
                 query = oldValue.takeQueryIfSupported(),
@@ -354,7 +372,7 @@ class FilterCoordinator @Inject constructor(
     }
 
     fun setOriginalLocale(value: Locale?) {
-        currentListFilter.update { oldValue ->
+        updateListFilter { oldValue ->
             oldValue.copy(
                 originalLocale = value,
                 query = oldValue.takeQueryIfSupported(),
@@ -363,7 +381,7 @@ class FilterCoordinator @Inject constructor(
     }
 
     fun setYear(value: Int) {
-        currentListFilter.update { oldValue ->
+        updateListFilter { oldValue ->
             oldValue.copy(
                 year = value,
                 query = oldValue.takeQueryIfSupported(),
@@ -372,7 +390,7 @@ class FilterCoordinator @Inject constructor(
     }
 
     fun setYearRange(valueFrom: Int, valueTo: Int) {
-        currentListFilter.update { oldValue ->
+        updateListFilter { oldValue ->
             oldValue.copy(
                 yearFrom = valueFrom,
                 yearTo = valueTo,
@@ -382,7 +400,7 @@ class FilterCoordinator @Inject constructor(
     }
 
     fun toggleState(value: MangaState, isSelected: Boolean) {
-        currentListFilter.update { oldValue ->
+        updateListFilter { oldValue ->
             oldValue.copy(
                 states = if (isSelected) oldValue.states + value else oldValue.states - value,
                 query = oldValue.takeQueryIfSupported(),
@@ -391,7 +409,7 @@ class FilterCoordinator @Inject constructor(
     }
 
     fun toggleContentRating(value: ContentRating, isSelected: Boolean) {
-        currentListFilter.update { oldValue ->
+        updateListFilter { oldValue ->
             oldValue.copy(
                 contentRating = if (isSelected) oldValue.contentRating + value else oldValue.contentRating - value,
                 query = oldValue.takeQueryIfSupported(),
@@ -400,7 +418,7 @@ class FilterCoordinator @Inject constructor(
     }
 
     fun toggleDemographic(value: Demographic, isSelected: Boolean) {
-        currentListFilter.update { oldValue ->
+        updateListFilter { oldValue ->
             oldValue.copy(
                 demographics = if (isSelected) oldValue.demographics + value else oldValue.demographics - value,
                 query = oldValue.takeQueryIfSupported(),
@@ -409,7 +427,7 @@ class FilterCoordinator @Inject constructor(
     }
 
     fun toggleContentType(value: ContentType, isSelected: Boolean) {
-        currentListFilter.update { oldValue ->
+        updateListFilter { oldValue ->
             oldValue.copy(
                 types = if (isSelected) oldValue.types + value else oldValue.types - value,
                 query = oldValue.takeQueryIfSupported(),
@@ -418,7 +436,7 @@ class FilterCoordinator @Inject constructor(
     }
 
     fun toggleTag(value: MangaTag, isSelected: Boolean) {
-        currentListFilter.update { oldValue ->
+        updateListFilter { oldValue ->
             val newTags = if (capabilities.isMultipleTagsSupported) {
                 if (isSelected) oldValue.tags + value else oldValue.tags - value
             } else {
@@ -433,7 +451,7 @@ class FilterCoordinator @Inject constructor(
     }
 
     fun toggleTagExclude(value: MangaTag, isSelected: Boolean) {
-        currentListFilter.update { oldValue ->
+        updateListFilter { oldValue ->
             val newTagsExclude = if (capabilities.isMultipleTagsSupported) {
                 if (isSelected) oldValue.tagsExclude + value else oldValue.tagsExclude - value
             } else {
@@ -529,6 +547,8 @@ class FilterCoordinator @Inject constructor(
     companion object {
 
         private const val TAGS_LIMIT = 12
+        private const val KEY_LIST_FILTER = "filter.listFilter"
+        private const val KEY_SORT_ORDER = "filter.sortOrder"
         private val MAX_YEAR = Calendar.getInstance()[Calendar.YEAR] + 1
 
         fun find(fragment: Fragment): FilterCoordinator? {

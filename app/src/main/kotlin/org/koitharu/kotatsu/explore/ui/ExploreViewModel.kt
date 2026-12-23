@@ -7,10 +7,13 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.plus
 import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.core.model.MangaSourceInfo
@@ -33,6 +36,7 @@ import org.koitharu.kotatsu.list.ui.model.ListHeader
 import org.koitharu.kotatsu.list.ui.model.ListModel
 import org.koitharu.kotatsu.list.ui.model.LoadingState
 import org.koitharu.kotatsu.list.ui.model.MangaCompactListModel
+import org.koitharu.kotatsu.list.ui.model.toErrorState
 import org.koitharu.kotatsu.parsers.model.Manga
 import org.koitharu.kotatsu.parsers.model.MangaSource
 import org.koitharu.kotatsu.parsers.util.runCatchingCancellable
@@ -69,12 +73,15 @@ class ExploreViewModel @Inject constructor(
 	val onActionDone = MutableEventFlow<ReversibleAction>()
 	val onShowSuggestionsTip = MutableEventFlow<Unit>()
 	private val isRandomLoading = MutableStateFlow(false)
+	private val retryTrigger = MutableStateFlow(0)
 
-	val content: StateFlow<List<ListModel>> = isLoading.flatMapLatest { loading ->
-		if (loading) {
-			flowOf(getLoadingStateList())
-		} else {
-			createContentFlow()
+	val content: StateFlow<List<ListModel>> = retryTrigger.flatMapLatest {
+		isLoading.flatMapLatest { loading ->
+			if (loading) {
+				flowOf(getLoadingStateList())
+			} else {
+				createContentFlow()
+			}
 		}
 	}.stateIn(viewModelScope + Dispatchers.Default, SharingStarted.Eagerly, getLoadingStateList())
 
@@ -87,11 +94,10 @@ class ExploreViewModel @Inject constructor(
 	}
 
 	fun openRandom() {
-		if (isRandomLoading.value) {
+		if (!isRandomLoading.compareAndSet(expect = false, update = true)) {
 			return
 		}
 		launchJob(Dispatchers.Default) {
-			isRandomLoading.value = true
 			try {
 				val manga = exploreRepository.findRandomManga(tagsLimit = 8)
 				onOpenManga.call(manga)
@@ -99,6 +105,10 @@ class ExploreViewModel @Inject constructor(
 				isRandomLoading.value = false
 			}
 		}
+	}
+
+	fun retry() {
+		retryTrigger.update { it + 1 }
 	}
 
 	fun disableSources(sources: Collection<MangaSource>) {
@@ -110,20 +120,20 @@ class ExploreViewModel @Inject constructor(
 	}
 
 	fun requestPinShortcut(source: MangaSource) {
-		launchLoadingJob(Dispatchers.Default) {
+		launchJob(Dispatchers.Default) {
 			shortcutManager.requestPinShortcut(source)
 		}
 	}
 
 	fun setSourcesPinned(sources: Collection<MangaSource>, isPinned: Boolean) {
 		launchJob(Dispatchers.Default) {
-			sourcesRepository.setIsPinned(sources, isPinned)
+			val rollback = sourcesRepository.setIsPinned(sources, isPinned)
 			val message = if (sources.size == 1) {
 				if (isPinned) R.string.source_pinned else R.string.source_unpinned
 			} else {
 				if (isPinned) R.string.sources_pinned else R.string.sources_unpinned
 			}
-			onActionDone.call(ReversibleAction(message, null))
+			onActionDone.call(ReversibleAction(message, rollback))
 		}
 	}
 
@@ -147,7 +157,11 @@ class ExploreViewModel @Inject constructor(
 		sourcesRepository.observeHasNewSourcesForBadge(),
 	) { content, suggestions, grid, randomLoading, allSourcesEnabled, newSources ->
 		buildList(content, suggestions, grid, randomLoading, allSourcesEnabled, newSources)
-	}.withErrorHandling()
+	}.onStart {
+		emit(getLoadingStateList())
+	}.catch { error ->
+		emit(listOf(error.toErrorState(canRetry = true)))
+	}
 
 	private fun buildList(
 		sources: List<MangaSourceInfo>,
@@ -159,9 +173,11 @@ class ExploreViewModel @Inject constructor(
 	): List<ListModel> {
 		val result = ArrayList<ListModel>(sources.size + 3)
 		result += ExploreButtons(randomLoading)
-		if (recommendation.isNotEmpty()) {
+		val enabledSources = sources.map { it.mangaSource }.toSet()
+		val availableRecommendation = recommendation.filter { it.source in enabledSources }
+		if (availableRecommendation.isNotEmpty()) {
 			result += ListHeader(R.string.suggestions, R.string.more, R.id.nav_suggestions)
-			result += RecommendationsItem(recommendation.toRecommendationList())
+			result += RecommendationsItem(availableRecommendation.toRecommendationList())
 		}
 		if (sources.isNotEmpty()) {
 			result += ListHeader(

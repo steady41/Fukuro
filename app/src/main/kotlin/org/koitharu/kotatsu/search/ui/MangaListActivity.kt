@@ -129,7 +129,10 @@ class MangaListActivity :
 		bundleOf(AppRouter.KEY_MANGA to ParcelableManga(manga)),
 	)
 
-	fun hidePreview() = setSideFragment(FilterSheetFragment::class.java, null)
+	fun hidePreview(): Boolean {
+		val current = supportFragmentManager.findFragmentById(R.id.container_side) ?: return false
+		return current is PreviewFragment && setSideFragment(FilterSheetFragment::class.java, null)
+	}
 
 	private fun initList(source: MangaSource, filter: MangaListFilter?, sortOrder: SortOrder?) {
 		val fm = supportFragmentManager

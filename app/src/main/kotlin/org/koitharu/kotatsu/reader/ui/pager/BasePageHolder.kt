@@ -60,6 +60,8 @@ abstract class BasePageHolder<B : ViewBinding>(
 	var boundData: ReaderPage? = null
 		private set
 
+	private var previousSettings: ReaderSettings? = null
+
 	init {
 		lifecycleScope.launch(Dispatchers.Main) {
 			ssiv.bindToLifecycle(this@BasePageHolder)
@@ -86,10 +88,22 @@ abstract class BasePageHolder<B : ViewBinding>(
 		settings.applyBackground(itemView)
 		if (settings.applyBitmapConfig(ssiv)) {
 			reloadImage()
-		} else if (viewModel.state.value is PageState.Shown) {
+		} else if (viewModel.state.value is PageState.Shown && isPageViewSettingsChanged(settings)) {
 			onReady()
 		}
+		previousSettings = settings
 		ssiv.applyDownSampling(isResumed())
+	}
+
+	/**
+	 * Only zoom mode and color filter are (re)applied by [onReady]; everything else is handled
+	 * separately: background, bitmap config and downsampling right here, page numbers in
+	 * PageHolder.onConfigChanged, and pages crop only takes effect on the next image load.
+	 * Calling [onReady] for those would reset the user's pan/zoom for nothing.
+	 */
+	private fun isPageViewSettingsChanged(settings: ReaderSettings): Boolean {
+		val previous = previousSettings ?: return true
+		return previous.zoomMode != settings.zoomMode || previous.colorFilter != settings.colorFilter
 	}
 
 	fun reloadImage() {

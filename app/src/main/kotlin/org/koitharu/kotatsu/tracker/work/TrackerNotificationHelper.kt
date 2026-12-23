@@ -48,11 +48,19 @@ class TrackerNotificationHelper @Inject constructor(
 		}
 	}
 
-	suspend fun createNotification(manga: Manga, newChapters: List<MangaChapter>): NotificationInfo? {
-		if (newChapters.isEmpty() || !applicationContext.checkNotificationPermission(CHANNEL_ID)) {
-			return null
+	fun canCreateNotification(manga: Manga): Boolean {
+		if (!applicationContext.checkNotificationPermission(CHANNEL_ID)) {
+			return false
 		}
-		if (manga.isNsfw() && (settings.isTrackerNsfwDisabled || settings.isNsfwContentDisabled)) {
+		return !manga.isNsfw() || !(settings.isTrackerNsfwDisabled || settings.isNsfwContentDisabled)
+	}
+
+	suspend fun createNotification(
+		manga: Manga,
+		newChapters: List<MangaChapter>,
+		isGrouped: Boolean = false,
+	): NotificationInfo? {
+		if (newChapters.isEmpty() || !canCreateNotification(manga)) {
 			return null
 		}
 		val id = manga.url.hashCode()
@@ -95,6 +103,13 @@ class TrackerNotificationHelper @Inject constructor(
 			)
 			setVisibility(if (manga.isNsfw()) VISIBILITY_SECRET else VISIBILITY_PRIVATE)
 			setShortcutId(manga.id.toString())
+			setGroupAlertBehavior(
+				if (isGrouped) {
+					NotificationCompat.GROUP_ALERT_SUMMARY
+				} else {
+					NotificationCompat.GROUP_ALERT_ALL
+				},
+			)
 			applyCommonSettings(this)
 		}
 		return NotificationInfo(id, TAG, builder.build(), manga, newChapters.size)
@@ -128,6 +143,7 @@ class TrackerNotificationHelper @Inject constructor(
 			setNumber(newChaptersCount)
 			setGroup(GROUP_NEW_CHAPTERS)
 			setGroupSummary(true)
+			setGroupAlertBehavior(NotificationCompat.GROUP_ALERT_SUMMARY)
 			setVisibility(
 				if (notifications.any { it.manga.isNsfw() }) {
 					VISIBILITY_SECRET

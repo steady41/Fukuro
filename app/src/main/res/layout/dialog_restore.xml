@@ -7,7 +7,8 @@
 	android:layout_height="match_parent"
 	android:gravity="center_vertical"
 	android:orientation="vertical"
-	android:paddingVertical="?dialogPreferredPadding">
+	android:paddingTop="?dialogPreferredPadding"
+	android:paddingBottom="?dialogPreferredPadding">
 
 	<com.google.android.material.progressindicator.LinearProgressIndicator
 		android:id="@+id/progressBar"

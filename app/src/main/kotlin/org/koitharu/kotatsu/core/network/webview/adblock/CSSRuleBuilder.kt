@@ -11,11 +11,11 @@ class CSSRuleBuilder {
 	}
 
 	fun build() = buildString {
-		append("<style> {")
+		append("<style>")
 		for (selector in selectors) {
 			append(selector)
-			append(";")
+			append("{display: none !important;}")
 		}
-		append("}!important</style>")
+		append("</style>")
 	}
 }

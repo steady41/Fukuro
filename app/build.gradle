@@ -3,6 +3,7 @@ import java.time.LocalDateTime
 plugins {
 	id 'com.android.application'
 	id 'kotlin-android'
+	id 'org.jetbrains.kotlin.plugin.compose'
 	id 'com.google.devtools.ksp'
 	id 'kotlin-parcelize'
 	id 'dagger.hilt.android.plugin'
@@ -20,6 +21,8 @@ if (fukuroLocalPropertiesFile.exists()) {
 def hasFukuroSigningConfig = ['fukuro_storeFile', 'fukuro_storePassword', 'fukuro_keyAlias', 'fukuro_keyPassword'].every {
 	fukuroLocalProperties.getProperty(it)
 }
+// SHA-256 of the signing certificate, hex only (colons and spaces are stripped)
+def fukuroCertSha256 = fukuroLocalProperties.getProperty('fukuro_certSha256', '').replaceAll('[^0-9a-fA-F]', '')
 
 android {
 	compileSdk = 36
@@ -47,6 +50,7 @@ android {
 			localProperties.load(new FileInputStream(localPropertiesFile))
 		}
 		resValue 'string', 'tg_backup_bot_token', localProperties.getProperty('tg_backup_bot_token', '')
+		buildConfigField 'String', 'FUKURO_CERT_SHA256', "\"${fukuroCertSha256}\""
 	}
 	signingConfigs {
 		release {
@@ -78,6 +82,7 @@ android {
 	buildFeatures {
 		viewBinding true
 		buildConfig true
+		compose true
 	}
 	packagingOptions {
 		resources {
@@ -157,6 +162,7 @@ dependencies {
 	implementation libs.androidx.appcompat
 	implementation libs.androidx.core
 	implementation libs.androidx.activity
+	implementation libs.androidx.activity.compose
 	implementation libs.androidx.fragment
 	implementation libs.androidx.transition
 	implementation libs.androidx.collection
@@ -176,6 +182,13 @@ dependencies {
 
 	implementation libs.androidx.work.runtime
 	implementation libs.guava
+
+	// Jetpack Compose (incremental adoption)
+	implementation platform(libs.androidx.compose.bom)
+	implementation libs.androidx.compose.ui
+	implementation libs.androidx.compose.foundation
+	implementation libs.androidx.compose.material3
+	implementation libs.androidx.compose.runtime
 
     // Foldable/Window layout
     implementation libs.androidx.window
@@ -206,7 +219,6 @@ dependencies {
 	implementation libs.ssiv
 	implementation libs.disk.lru.cache
 	implementation libs.markwon
-	implementation libs.kizzyrpc
 
 	implementation libs.acra.http
 	implementation libs.acra.dialog

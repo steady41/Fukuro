@@ -22,8 +22,10 @@ class ReversedPageAnimTransformer : ViewPager2.PageTransformer {
 				translationZ = 0f
 			}
 			position > 0f -> {
-				alpha = 1f
-				rotationY = 120 * position
+				// Never turn a page past 90 degrees, otherwise its mirrored back side becomes visible
+				rotationY = (120f * position).coerceIn(0f, 90f)
+				// Fade out the edge-on page to avoid a hairline artifact at the very end of the turn
+				alpha = ((1f - position) * 4f).coerceIn(0f, 1f)
 				translationZ = 2f
 			}
 		}

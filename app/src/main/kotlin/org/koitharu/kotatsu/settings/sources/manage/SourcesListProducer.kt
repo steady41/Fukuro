@@ -16,6 +16,7 @@ import kotlinx.coroutines.launch
 import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.core.LocalizedAppContext
 import org.koitharu.kotatsu.core.db.TABLE_SOURCES
+import org.koitharu.kotatsu.core.model.getLocale
 import org.koitharu.kotatsu.core.model.getTitle
 import org.koitharu.kotatsu.core.model.isNsfw
 import org.koitharu.kotatsu.core.model.unwrap
@@ -24,8 +25,10 @@ import org.koitharu.kotatsu.core.util.ext.lifecycleScope
 import org.koitharu.kotatsu.explore.data.MangaSourcesRepository
 import org.koitharu.kotatsu.explore.data.SourcesSortOrder
 import org.koitharu.kotatsu.parsers.model.MangaParserSource
+import org.koitharu.kotatsu.parsers.model.MangaSource
 import org.koitharu.kotatsu.parsers.util.mapToSet
 import org.koitharu.kotatsu.settings.sources.model.SourceConfigItem
+import java.util.Locale
 import javax.inject.Inject
 
 @ViewModelScoped
@@ -46,7 +49,12 @@ class SourcesListProducer @Inject constructor(
 
 	init {
 		settings.observeChanges()
-			.filter { it == AppSettings.KEY_TIPS_CLOSED || it == AppSettings.KEY_DISABLE_NSFW }
+			.filter {
+				it == AppSettings.KEY_TIPS_CLOSED ||
+					it == AppSettings.KEY_DISABLE_NSFW ||
+					it == AppSettings.KEY_SOURCES_ENABLED_ALL ||
+					it == AppSettings.KEY_SOURCES_ORDER
+			}
 			.flowOn(Dispatchers.Default)
 			.onEach { onInvalidated(emptySet()) }
 			.launchIn(scope)
@@ -75,7 +83,7 @@ class SourcesListProducer @Inject constructor(
 		val enabledSet = enabledSources.toSet()
 		if (query.isNotEmpty()) {
 			return enabledSources.mapNotNull {
-				if (!it.getTitle(context).contains(query, ignoreCase = true)) {
+				if (!it.matchesQuery(query)) {
 					return@mapNotNull null
 				}
 				SourceConfigItem.SourceItem(
@@ -111,6 +119,16 @@ class SourcesListProducer @Inject constructor(
 			}
 		}
 		return result
+	}
+
+	private fun MangaSource.matchesQuery(query: String): Boolean {
+		if (getTitle(context).contains(query, ignoreCase = true)) {
+			return true
+		}
+		val sourceLocale = getLocale() ?: return false
+		return sourceLocale.language.contains(query, ignoreCase = true) ||
+			sourceLocale.getDisplayLanguage(sourceLocale).contains(query, ignoreCase = true) ||
+			sourceLocale.getDisplayLanguage(Locale.getDefault()).contains(query, ignoreCase = true)
 	}
 
 	companion object {

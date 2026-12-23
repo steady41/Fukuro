@@ -50,14 +50,24 @@ class SingleMangaImporter @Inject constructor(
 			throw UnsupportedFileException("Unsupported file $name on $uri")
 		}
 		val dest = File(getOutputDir(), name)
-		runInterruptible {
+		val source = runInterruptible {
 			contentResolver.openSource(uri)
-		}.use { source ->
-			dest.sink().buffer().use { output ->
-				output.writeAllCancellable(source)
-			}
 		}
-		LocalMangaParser(dest).getManga(withDetails = false)
+		try {
+			source.use { input ->
+				dest.sink().buffer().use { output ->
+					output.writeAllCancellable(input)
+				}
+			}
+			LocalMangaParser(dest).getManga(withDetails = true).also { manga ->
+				if (manga.manga.chapters.isNullOrEmpty()) {
+					throw UnsupportedFileException("No readable chapters found in $name")
+				}
+			}
+		} catch (e: Throwable) {
+			dest.delete()
+			throw e
+		}
 	}
 
 	private suspend fun importDirectory(uri: Uri): LocalManga {

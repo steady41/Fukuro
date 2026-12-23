@@ -72,6 +72,43 @@
 
 	</com.google.android.material.appbar.AppBarLayout>
 
+	<LinearLayout
+		android:id="@+id/endOfChapterCard"
+		android:layout_width="wrap_content"
+		android:layout_height="wrap_content"
+		android:layout_gravity="bottom|center_horizontal"
+		android:layout_marginBottom="64dp"
+		android:background="@drawable/bg_reader_indicator"
+		android:elevation="1000dp"
+		android:gravity="center_vertical"
+		android:orientation="horizontal"
+		android:theme="@style/ThemeOverlay.Material3.Dark"
+		android:visibility="gone"
+		app:layout_dodgeInsetEdges="bottom"
+		tools:visibility="visible">
+
+		<TextView
+			android:id="@+id/textEndChapter"
+			android:layout_width="wrap_content"
+			android:layout_height="wrap_content"
+			android:layout_marginEnd="8dp"
+			android:ellipsize="end"
+			android:maxLines="1"
+			android:maxWidth="120dp"
+			android:textAppearance="?attr/textAppearanceBodyMedium"
+			tools:text="Chapter 12" />
+
+		<com.google.android.material.button.MaterialButton
+			android:id="@+id/buttonNextChapter"
+			style="?materialButtonTonalStyle"
+			android:layout_width="wrap_content"
+			android:layout_height="wrap_content"
+			android:minWidth="0dp"
+			android:text="@string/next_chapter"
+			app:icon="@drawable/ic_next" />
+
+	</LinearLayout>
+
 	<org.koitharu.kotatsu.reader.ui.ReaderToastView
 		android:id="@+id/toastView"
 		android:layout_width="wrap_content"

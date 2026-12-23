@@ -12,6 +12,7 @@ import android.os.StatFs
 import androidx.annotation.WorkerThread
 import androidx.core.content.ContextCompat
 import androidx.core.net.toFile
+import androidx.preference.PreferenceManager
 import dagger.Reusable
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runInterruptible
@@ -112,6 +113,16 @@ class LocalStorageManager @Inject constructor(
 
 	fun isOnExternalStorage(file: File): Boolean {
 		return !file.absolutePath.contains(context.packageName)
+	}
+
+	@WorkerThread
+	fun isExternalStorageConfigured(): Boolean {
+		// Read the raw preference: AppSettings filters out unreadable dirs, which is exactly
+		// the case we are interested in (the storage permission is missing)
+		val paths = PreferenceManager.getDefaultSharedPreferences(context)
+			.getStringSet(AppSettings.KEY_LOCAL_MANGA_DIRS, emptySet())
+			.orEmpty()
+		return paths.any { isOnExternalStorage(File(it)) }
 	}
 
 	fun hasExternalStoragePermission(isReadOnly: Boolean): Boolean {

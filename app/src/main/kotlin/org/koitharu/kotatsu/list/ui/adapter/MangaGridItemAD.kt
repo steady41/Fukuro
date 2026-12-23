@@ -26,6 +26,7 @@ fun mangaGridItemAD(
 	bind { payloads ->
 		itemView.setTooltipCompat(item.getSummary(context))
 		binding.textViewTitle.text = item.title
+		binding.progressView.isVisible = item.progress != null
 		binding.progressView.setProgress(item.progress, PAYLOAD_PROGRESS_CHANGED in payloads)
 		with(binding.iconsView) {
 			clearIcons()

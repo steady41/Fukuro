@@ -54,8 +54,13 @@ fun VersionId(versionName: String): VersionId {
 			variantNumber = 0,
 		)
 	}
-	val parts = versionName.substringBeforeLast('-').split('.')
-	val variant = versionName.substringAfterLast('-', "")
+	val normalized = versionName.trim().let { name ->
+		// Allow prefixes such as "v" or "Fukuro v" before the actual version
+		val versionStart = name.indexOfFirst(Char::isDigit)
+		if (versionStart > 0) name.substring(versionStart) else name
+	}
+	val parts = normalized.substringBeforeLast('-').split('.')
+	val variant = normalized.substringAfterLast('-', "")
 	return VersionId(
 		major = parts.getOrNull(0)?.toIntOrNull() ?: 0,
 		minor = parts.getOrNull(1)?.toIntOrNull() ?: 0,

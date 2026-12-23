@@ -2,42 +2,42 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
 
 	<!-- Base application theme. -->
-	<style name="Base.Theme.Kotatsu" parent="Theme.Material3.DayNight.NoActionBar">
+	<style name="Base.Theme.Fukuro" parent="Theme.Material3.DayNight.NoActionBar">
 
 		<!-- Theme Colors -->
-		<item name="colorPrimary">@color/kotatsu_primary</item>
-		<item name="colorPrimaryContainer">@color/kotatsu_primaryContainer</item>
-		<item name="colorOnPrimary">@color/kotatsu_onPrimary</item>
-		<item name="colorOnPrimaryContainer">@color/kotatsu_onPrimaryContainer</item>
-		<item name="colorPrimaryInverse">@color/kotatsu_inversePrimary</item>
-		<item name="colorSecondary">@color/kotatsu_secondary</item>
-		<item name="colorSecondaryContainer">@color/kotatsu_secondaryContainer</item>
-		<item name="colorOnSecondary">@color/kotatsu_onSecondary</item>
-		<item name="colorOnSecondaryContainer">@color/kotatsu_onSecondaryContainer</item>
-		<item name="colorTertiary">@color/kotatsu_tertiary</item>
-		<item name="colorTertiaryContainer">@color/kotatsu_tertiaryContainer</item>
-		<item name="colorOnTertiary">@color/kotatsu_onTertiary</item>
-		<item name="colorOnTertiaryContainer">@color/kotatsu_onTertiaryContainer</item>
-		<item name="colorSurface">@color/kotatsu_surface</item>
-		<item name="colorSurfaceDim">@color/kotatsu_surfaceDim</item>
-		<item name="colorSurfaceBright">@color/kotatsu_surfaceBright</item>
-		<item name="colorSurfaceContainerLowest">@color/kotatsu_surfaceContainerLowest</item>
-		<item name="colorSurfaceContainerLow">@color/kotatsu_surfaceContainerLow</item>
-		<item name="colorSurfaceContainer">@color/kotatsu_surfaceContainer</item>
-		<item name="colorSurfaceContainerHigh">@color/kotatsu_surfaceContainerHigh</item>
-		<item name="colorSurfaceContainerHighest">@color/kotatsu_surfaceContainerHighest</item>
-		<item name="colorSurfaceVariant">@color/kotatsu_surfaceVariant</item>
-		<item name="colorOnSurface">@color/kotatsu_onSurface</item>
-		<item name="colorOnSurfaceVariant">@color/kotatsu_onSurfaceVariant</item>
-		<item name="colorSurfaceInverse">@color/kotatsu_inverseSurface</item>
-		<item name="colorOnSurfaceInverse">@color/kotatsu_inverseOnSurface</item>
-		<item name="colorOnBackground">@color/kotatsu_onSurface</item>
+		<item name="colorPrimary">@color/fukuro_primary</item>
+		<item name="colorPrimaryContainer">@color/fukuro_primaryContainer</item>
+		<item name="colorOnPrimary">@color/fukuro_onPrimary</item>
+		<item name="colorOnPrimaryContainer">@color/fukuro_onPrimaryContainer</item>
+		<item name="colorPrimaryInverse">@color/fukuro_inversePrimary</item>
+		<item name="colorSecondary">@color/fukuro_secondary</item>
+		<item name="colorSecondaryContainer">@color/fukuro_secondaryContainer</item>
+		<item name="colorOnSecondary">@color/fukuro_onSecondary</item>
+		<item name="colorOnSecondaryContainer">@color/fukuro_onSecondaryContainer</item>
+		<item name="colorTertiary">@color/fukuro_tertiary</item>
+		<item name="colorTertiaryContainer">@color/fukuro_tertiaryContainer</item>
+		<item name="colorOnTertiary">@color/fukuro_onTertiary</item>
+		<item name="colorOnTertiaryContainer">@color/fukuro_onTertiaryContainer</item>
+		<item name="colorSurface">@color/fukuro_surface</item>
+		<item name="colorSurfaceDim">@color/fukuro_surfaceDim</item>
+		<item name="colorSurfaceBright">@color/fukuro_surfaceBright</item>
+		<item name="colorSurfaceContainerLowest">@color/fukuro_surfaceContainerLowest</item>
+		<item name="colorSurfaceContainerLow">@color/fukuro_surfaceContainerLow</item>
+		<item name="colorSurfaceContainer">@color/fukuro_surfaceContainer</item>
+		<item name="colorSurfaceContainerHigh">@color/fukuro_surfaceContainerHigh</item>
+		<item name="colorSurfaceContainerHighest">@color/fukuro_surfaceContainerHighest</item>
+		<item name="colorSurfaceVariant">@color/fukuro_surfaceVariant</item>
+		<item name="colorOnSurface">@color/fukuro_onSurface</item>
+		<item name="colorOnSurfaceVariant">@color/fukuro_onSurfaceVariant</item>
+		<item name="colorSurfaceInverse">@color/fukuro_inverseSurface</item>
+		<item name="colorOnSurfaceInverse">@color/fukuro_inverseOnSurface</item>
+		<item name="colorOnBackground">@color/fukuro_onSurface</item>
 		<item name="colorError">@color/error</item>
 		<item name="colorErrorContainer">@color/errorContainer</item>
 		<item name="colorOnError">@color/onError</item>
 		<item name="colorOnErrorContainer">@color/onErrorContainer</item>
-		<item name="colorOutline">@color/kotatsu_outline</item>
-		<item name="colorOutlineVariant">@color/kotatsu_outline</item>
+		<item name="colorOutline">@color/fukuro_outline</item>
+		<item name="colorOutlineVariant">@color/fukuro_outline</item>
 
 		<!-- Drawables (icons) -->
 		<item name="actionModeCloseDrawable">@drawable/abc_ic_clear_material</item>
@@ -54,39 +54,39 @@
 		<item name="windowActionModeOverlay">true</item>
 
 		<!-- System components styles -->
-		<item name="android:alertDialogTheme">@style/ThemeOverlay.Kotatsu.AlertDialog</item>
-		<item name="alertDialogTheme">@style/ThemeOverlay.Kotatsu.AlertDialog</item>
-		<item name="bottomSheetDialogTheme">@style/ThemeOverlay.Kotatsu.BottomSheetDialog</item>
-		<item name="sideSheetDialogTheme">@style/ThemeOverlay.Kotatsu.SideSheetDialog</item>
-		<item name="recyclerViewStyle">@style/Widget.Kotatsu.RecyclerView</item>
-		<item name="android:dropDownSpinnerStyle">@style/Widget.Kotatsu.Spinner.DropDown</item>
+		<item name="android:alertDialogTheme">@style/ThemeOverlay.Fukuro.AlertDialog</item>
+		<item name="alertDialogTheme">@style/ThemeOverlay.Fukuro.AlertDialog</item>
+		<item name="bottomSheetDialogTheme">@style/ThemeOverlay.Fukuro.BottomSheetDialog</item>
+		<item name="sideSheetDialogTheme">@style/ThemeOverlay.Fukuro.SideSheetDialog</item>
+		<item name="recyclerViewStyle">@style/Widget.Fukuro.RecyclerView</item>
+		<item name="android:dropDownSpinnerStyle">@style/Widget.Fukuro.Spinner.DropDown</item>
 		<item name="switchPreferenceCompatStyle">@style/Preference.SwitchPreferenceCompat.M3</item>
-		<item name="circularProgressIndicatorStyle">@style/Widget.Kotatsu.CircularProgressIndicator</item>
-		<item name="linearProgressIndicatorStyle">@style/Widget.Kotatsu.LinearProgressIndicator</item>
-		<item name="bottomSheetDragHandleStyle">@style/Widget.Kotatsu.BottomSheet.DragHandle</item>
-		<item name="preferenceTheme">@style/PreferenceThemeOverlay.Kotatsu</item>
+		<item name="circularProgressIndicatorStyle">@style/Widget.Fukuro.CircularProgressIndicator</item>
+		<item name="linearProgressIndicatorStyle">@style/Widget.Fukuro.LinearProgressIndicator</item>
+		<item name="bottomSheetDragHandleStyle">@style/Widget.Fukuro.BottomSheet.DragHandle</item>
+		<item name="preferenceTheme">@style/PreferenceThemeOverlay.Fukuro</item>
 		<!-- Fix crash in A15 -->
 		<item name="actionButtonStyle">@style/Widget.AppCompat.ActionButton</item>
 
 		<!-- Custom views -->
-		<item name="fastScrollerStyle">@style/Widget.Kotatsu.FastScroller</item>
-		<item name="listItemTextViewStyle">@style/Widget.Kotatsu.ListItemTextView</item>
-		<item name="dotIndicatorStyle">@style/Widget.Kotatsu.DotIndicator</item>
-		<item name="badgeViewStyle">@style/Widget.Kotatsu.BadgeView</item>
-		<item name="coverImageViewStyle">@style/Widget.Kotatsu.ImageView.Cover</item>
+		<item name="fastScrollerStyle">@style/Widget.Fukuro.FastScroller</item>
+		<item name="listItemTextViewStyle">@style/Widget.Fukuro.ListItemTextView</item>
+		<item name="dotIndicatorStyle">@style/Widget.Fukuro.DotIndicator</item>
+		<item name="badgeViewStyle">@style/Widget.Fukuro.BadgeView</item>
+		<item name="coverImageViewStyle">@style/Widget.Fukuro.ImageView.Cover</item>
 	</style>
 
 	<!--== Default Theme ==-->
-	<style name="Theme.Kotatsu" parent="Base.Theme.Kotatsu" />
+	<style name="Theme.Fukuro" parent="Base.Theme.Fukuro" />
 
 	<!-- Base ThemeOverlay -->
-	<style name="ThemeOverlay.Kotatsu" parent="ThemeOverlay.Material3.Light" />
+	<style name="ThemeOverlay.Fukuro" parent="ThemeOverlay.Material3.Light" />
 
 	<!-- Monet theme only support S+ -->
-	<style name="ThemeOverlay.Kotatsu.Monet" parent="ThemeOverlay.Material3.DynamicColors.Light" />
+	<style name="ThemeOverlay.Fukuro.Monet" parent="ThemeOverlay.Material3.DynamicColors.Light" />
 
 	<!-- Expressive Monet theme -->
-	<style name="ThemeOverlay.Kotatsu.Expressive" parent="ThemeOverlay.Material3Expressive.DynamicColors.DayNight">
+	<style name="ThemeOverlay.Fukuro.Expressive" parent="ThemeOverlay.Material3Expressive.DynamicColors.DayNight">
 		<item name="alertDialogTheme">@style/ThemeOverlay.Material3Expressive.Dialog.Alert</item>
 		<item name="materialAlertDialogTheme">@style/ThemeOverlay.Material3Expressive.MaterialAlertDialog</item>
 
@@ -148,12 +148,12 @@
 	</style>
 
 	<!-- Changes only for night -->
-	<style name="ThemeOverlay.Kotatsu.Amoled" parent="" />
+	<style name="ThemeOverlay.Fukuro.Amoled" parent="" />
 
 	<!-- App Widgets -->
 
-	<style name="Theme.Kotatsu.AppWidgetContainer" parent="@style/Theme.MaterialComponents.Light">
-		<item name="android:colorBackground">@color/kotatsu_background</item>
-		<item name="android:panelColorBackground">@color/kotatsu_primaryContainer</item>
+	<style name="Theme.Fukuro.AppWidgetContainer" parent="@style/Theme.MaterialComponents.Light">
+		<item name="android:colorBackground">@color/fukuro_background</item>
+		<item name="android:panelColorBackground">@color/fukuro_primaryContainer</item>
 	</style>
 </resources>

@@ -13,9 +13,6 @@ fun searchSuggestionSourceAD(
 	{ inflater, parent -> ItemSearchSuggestionSourceBinding.inflate(inflater, parent, false) },
 ) {
 
-	binding.switchLocal.setOnCheckedChangeListener { _, isChecked ->
-		listener.onSourceToggle(item.source, isChecked)
-	}
 	binding.root.setOnClickListener {
 		listener.onSourceClick(item.source)
 	}
@@ -23,7 +20,11 @@ fun searchSuggestionSourceAD(
 	bind {
 		binding.textViewTitle.text = item.source.getTitle(context)
 		binding.textViewSubtitle.text = item.source.getSummary(context)
+		binding.switchLocal.setOnCheckedChangeListener(null)
 		binding.switchLocal.isChecked = item.isEnabled
+		binding.switchLocal.setOnCheckedChangeListener { _, isChecked ->
+			listener.onSourceToggle(item.source, isChecked)
+		}
 		binding.imageViewCover.setImageAsync(item.source)
 	}
 }

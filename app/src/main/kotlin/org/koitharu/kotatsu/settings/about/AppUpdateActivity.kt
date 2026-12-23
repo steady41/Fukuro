@@ -45,6 +45,7 @@ class AppUpdateActivity : BaseActivity<ActivityAppUpdateBinding>(), View.OnClick
 
 	private val viewModel: AppUpdateViewModel by viewModels()
 	private lateinit var downloadReceiver: UpdateDownloadReceiver
+	private var lastShownVersion: AppVersion? = null
 
 	private val permissionRequest = registerForActivityResult(
 		ActivityResultContracts.RequestPermission(),
@@ -60,7 +61,8 @@ class AppUpdateActivity : BaseActivity<ActivityAppUpdateBinding>(), View.OnClick
 		super.onCreate(savedInstanceState)
 		setContentView(ActivityAppUpdateBinding.inflate(layoutInflater))
 		downloadReceiver = UpdateDownloadReceiver(viewModel)
-		viewModel.nextVersion.observe(this, ::onNextVersionChanged)
+		combine(viewModel.nextVersion, viewModel.isLoading, ::Pair)
+			.observe(this, ::onVersionStateChanged)
 		viewBinding.buttonCancel.setOnClickListener(this)
 		viewBinding.buttonUpdate.setOnClickListener(this)
 
@@ -109,28 +111,51 @@ class AppUpdateActivity : BaseActivity<ActivityAppUpdateBinding>(), View.OnClick
 	override fun onClick(v: View) {
 		when (v.id) {
 			R.id.button_cancel -> finishAfterTransition()
-			R.id.button_update -> doUpdate()
+			R.id.button_update -> if (viewModel.nextVersion.value == null) {
+				viewModel.fetchUpdate()
+			} else {
+				doUpdate()
+			}
 		}
 	}
 
-	private suspend fun onNextVersionChanged(version: AppVersion?) {
-		viewBinding.buttonUpdate.isEnabled = version != null && !viewModel.isLoading.value
-		if (version == null) {
-			viewBinding.textViewContent.setText(R.string.loading_)
-			return
-		}
-		val markwon = Markwon.create(this)
-		val message = withContext(Dispatchers.Default) {
-			buildSpannedString {
-				append(getString(R.string.new_version_s, version.name))
-				appendLine()
-				append(getString(R.string.size_s, FileSize.BYTES.format(this@AppUpdateActivity, version.apkSize)))
-				appendLine()
-				appendLine()
-				append(markwon.toMarkdown(version.description))
+	private suspend fun onVersionStateChanged(value: Pair<AppVersion?, Boolean>) {
+		val (version, isLoading) = value
+		viewBinding.buttonUpdate.isEnabled = !isLoading
+		when {
+			version != null -> {
+				viewBinding.buttonUpdate.setText(R.string.update)
+				viewBinding.textViewTitle.setText(R.string.app_update_available)
+				if (version != lastShownVersion) {
+					lastShownVersion = version
+					val markwon = Markwon.create(this)
+					val message = withContext(Dispatchers.Default) {
+						buildSpannedString {
+							append(getString(R.string.new_version_s, version.name))
+							appendLine()
+							append(getString(R.string.size_s, FileSize.BYTES.format(this@AppUpdateActivity, version.apkSize)))
+							appendLine()
+							appendLine()
+							append(markwon.toMarkdown(version.description))
+						}
+					}
+					markwon.setParsedMarkdown(viewBinding.textViewContent, message)
+				}
+			}
+
+			isLoading -> {
+				viewBinding.buttonUpdate.setText(R.string.update)
+				viewBinding.textViewTitle.setText(R.string.app_update_available)
+				viewBinding.textViewContent.setText(R.string.loading_)
+			}
+
+			else -> {
+				lastShownVersion = null
+				viewBinding.buttonUpdate.setText(R.string.retry)
+				viewBinding.textViewTitle.setText(R.string.no_update_available)
+				viewBinding.textViewContent.setText(R.string.check_for_updates)
 			}
 		}
-		markwon.setParsedMarkdown(viewBinding.textViewContent, message)
 	}
 
 	private fun doUpdate() {
@@ -164,7 +189,6 @@ class AppUpdateActivity : BaseActivity<ActivityAppUpdateBinding>(), View.OnClick
 		if (downloadProgress > 0f) {
 			indicator.setProgressCompat((indicator.max * downloadProgress).toInt(), true)
 		}
-		viewBinding.buttonUpdate.isEnabled = !isLoading && viewModel.nextVersion.value != null
 	}
 
 	private fun onDownloadStateChanged(state: Int) {

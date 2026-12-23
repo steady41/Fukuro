@@ -70,6 +70,7 @@ class ShelfListFactory(
 		val views = RemoteViews(context.packageName, R.layout.item_shelf)
 		val item = dataSet.getOrNull(position) ?: return views
 		views.setTextViewText(R.id.textView_title, item.title)
+		views.setContentDescription(R.id.imageView_cover, item.title)
 		runCatching {
 			coilLazy.get().executeBlocking(
 				ImageRequest.Builder(context)

@@ -104,19 +104,25 @@ class LocalMangaDirOutput(
 		) {
 			"No chapters found"
 		}.withIndex()
-		val victimsIds = ids.toMutableSet()
-		for (chapter in chapters) {
-			if (!victimsIds.remove(chapter.value.id)) {
-				continue
-			}
-			val chapterFile = index.getChapterFileName(chapter.value.id)?.let {
-				File(rootFile, it)
-			} ?: chapter.value.url.toUri().toFile()
-			chapterFile.deleteAwait()
-			index.removeChapter(chapter.value.id)
+		val victims = chapters.filter { it.value.id in ids }
+		check(victims.size == ids.size) {
+			"${ids.size - victims.size} of ${ids.size} chapters was not found"
 		}
-		check(victimsIds.isEmpty()) {
-			"${victimsIds.size} of ${ids.size} chapters was not removed: not found"
+		val rootPath = rootFile.absoluteFile.normalize().path + File.separator
+		val files = victims.map { chapter ->
+			val chapterUri = chapter.value.url.toUri()
+			val file = (index.getChapterFileName(chapter.value.id)?.let { File(rootFile, it) }
+				?: chapterUri.fragment?.takeIf { it.isNotEmpty() }?.let { File(rootFile, it) }
+				?: chapterUri.toFile()).absoluteFile.normalize()
+			// Never delete the manga root itself (or anything outside it) if a chapter has no resolvable file
+			check(file.path.startsWith(rootPath)) {
+				"Cannot resolve file of chapter ${chapter.value.id}"
+			}
+			chapter.value.id to file
+		}
+		for ((id, file) in files) {
+			file.deleteAwait()
+			index.removeChapter(id)
 		}
 	}
 

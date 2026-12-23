@@ -23,17 +23,50 @@
 			app:icon="@drawable/ic_prev" />
 	</FrameLayout>
 
-	<com.google.android.material.slider.Slider
-		android:id="@+id/slider"
+	<com.google.android.material.card.MaterialCardView
+		android:id="@+id/slider_container"
 		android:layout_width="0dp"
 		android:layout_height="wrap_content"
+		android:layout_marginHorizontal="@dimen/margin_small"
 		android:layout_weight="1"
-		android:stepSize="1.0"
-		android:valueFrom="0"
-		android:visibility="visible"
-		app:labelBehavior="floating"
-		tools:value="6"
-		tools:valueTo="20" />
+		app:cardBackgroundColor="?colorSurfaceContainerHigh"
+		app:cardCornerRadius="24dp"
+		app:cardElevation="0dp"
+		app:strokeWidth="0dp">
+
+		<LinearLayout
+			android:layout_width="match_parent"
+			android:layout_height="wrap_content"
+			android:gravity="center_vertical"
+			android:orientation="horizontal"
+			android:paddingStart="@dimen/margin_normal"
+			android:paddingEnd="@dimen/margin_small">
+
+			<TextView
+				android:id="@+id/text_page_indicator"
+				android:layout_width="wrap_content"
+				android:layout_height="wrap_content"
+				android:layout_marginEnd="@dimen/margin_small"
+				android:importantForAccessibility="no"
+				android:maxLines="1"
+				android:textAppearance="?attr/textAppearanceLabelMedium"
+				tools:text="12/180" />
+
+			<com.google.android.material.slider.Slider
+				android:id="@+id/slider"
+				android:layout_width="0dp"
+				android:layout_height="wrap_content"
+				android:layout_weight="1"
+				android:stepSize="1.0"
+				android:valueFrom="0"
+				android:visibility="visible"
+				app:labelBehavior="floating"
+				tools:value="6"
+				tools:valueTo="20" />
+
+		</LinearLayout>
+
+	</com.google.android.material.card.MaterialCardView>
 
 	<FrameLayout
 		android:layout_width="wrap_content"

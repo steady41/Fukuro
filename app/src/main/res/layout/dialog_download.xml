@@ -25,7 +25,8 @@
 				android:layout_width="match_parent"
 				android:layout_height="wrap_content"
 				android:layout_marginTop="@dimen/margin_small"
-				android:paddingHorizontal="@dimen/margin_normal"
+				android:paddingStart="@dimen/margin_normal"
+				android:paddingEnd="@dimen/margin_normal"
 				android:textAppearance="?textAppearanceBody2"
 				tools:text="@tools:sample/lorem[15]" />
 
@@ -96,8 +97,10 @@
 				android:layout_width="match_parent"
 				android:layout_height="wrap_content"
 				android:drawablePadding="@dimen/margin_small"
-				android:paddingHorizontal="@dimen/margin_normal"
-				android:paddingVertical="@dimen/margin_small"
+				android:paddingStart="@dimen/margin_normal"
+				android:paddingEnd="@dimen/margin_normal"
+				android:paddingTop="@dimen/margin_small"
+				android:paddingBottom="@dimen/margin_small"
 				android:text="@string/chapter_selection_hint"
 				android:textAppearance="?attr/textAppearanceBodySmall"
 				app:drawableStartCompat="@drawable/ic_tap" />
@@ -141,7 +144,8 @@
 				android:layout_width="match_parent"
 				android:layout_height="wrap_content"
 				android:layout_marginTop="@dimen/margin_normal"
-				android:paddingHorizontal="@dimen/margin_normal"
+				android:paddingStart="@dimen/margin_normal"
+				android:paddingEnd="@dimen/margin_normal"
 				android:text="@string/destination_directory"
 				android:textAppearance="?textAppearanceTitleSmall"
 				android:visibility="gone"
@@ -162,7 +166,8 @@
 					android:layout_width="match_parent"
 					android:layout_height="wrap_content"
 					android:minHeight="@dimen/spinner_height"
-					android:paddingHorizontal="8dp" />
+					android:paddingStart="8dp"
+					android:paddingEnd="8dp" />
 
 			</com.google.android.material.card.MaterialCardView>
 
@@ -171,7 +176,8 @@
 				android:layout_width="match_parent"
 				android:layout_height="wrap_content"
 				android:layout_marginTop="@dimen/margin_normal"
-				android:paddingHorizontal="@dimen/margin_normal"
+				android:paddingStart="@dimen/margin_normal"
+				android:paddingEnd="@dimen/margin_normal"
 				android:text="@string/preferred_download_format"
 				android:textAppearance="?textAppearanceTitleSmall"
 				android:visibility="gone"
@@ -193,7 +199,8 @@
 					android:layout_height="wrap_content"
 					android:entries="@array/download_formats"
 					android:minHeight="@dimen/spinner_height"
-					android:paddingHorizontal="8dp" />
+					android:paddingStart="8dp"
+					android:paddingEnd="8dp" />
 
 			</com.google.android.material.card.MaterialCardView>
 

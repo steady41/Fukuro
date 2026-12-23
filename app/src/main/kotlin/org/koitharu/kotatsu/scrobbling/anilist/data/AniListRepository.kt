@@ -28,7 +28,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.math.roundToInt
 
-private const val REDIRECT_URI = "kotatsu://anilist-auth"
+private const val REDIRECT_URI = "fukuro://anilist-auth"
 private const val BASE_URL = "https://anilist.co/api/v2/"
 private const val ENDPOINT = "https://graphql.anilist.co"
 private const val MANGA_PAGE_SIZE = 10
@@ -46,6 +46,9 @@ class AniListRepository @Inject constructor(
 
 	private val clientId = context.getString(R.string.anilist_clientId)
 	private val clientSecret = context.getString(R.string.anilist_clientSecret)
+
+	override val isConfigured: Boolean
+		get() = clientId.isNotBlank() && clientSecret.isNotBlank()
 
 	override val oauthUrl: String
 		get() = "${BASE_URL}oauth/authorize?client_id=$clientId&" +

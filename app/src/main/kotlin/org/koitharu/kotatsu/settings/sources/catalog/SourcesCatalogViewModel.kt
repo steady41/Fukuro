@@ -2,29 +2,32 @@ package org.koitharu.kotatsu.settings.sources.catalog
 
 import androidx.annotation.WorkerThread
 import androidx.lifecycle.viewModelScope
-import androidx.room.invalidationTrackerFlow
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.plus
 import org.koitharu.kotatsu.R
-import org.koitharu.kotatsu.core.db.MangaDatabase
-import org.koitharu.kotatsu.core.db.TABLE_SOURCES
 import org.koitharu.kotatsu.core.prefs.AppSettings
+import org.koitharu.kotatsu.core.prefs.observeAsFlow
 import org.koitharu.kotatsu.core.ui.BaseViewModel
 import org.koitharu.kotatsu.core.ui.util.ReversibleAction
 import org.koitharu.kotatsu.core.util.ext.MutableEventFlow
 import org.koitharu.kotatsu.core.util.ext.call
 import org.koitharu.kotatsu.core.util.ext.mapSortedByCount
+import org.koitharu.kotatsu.core.util.ext.toLocaleOrNull
 import org.koitharu.kotatsu.explore.data.MangaSourcesRepository
 import org.koitharu.kotatsu.explore.data.SourcesSortOrder
+import org.koitharu.kotatsu.list.ui.model.EmptyHint
 import org.koitharu.kotatsu.list.ui.model.ListModel
 import org.koitharu.kotatsu.list.ui.model.LoadingState
 import org.koitharu.kotatsu.parsers.model.ContentType
+import org.koitharu.kotatsu.parsers.model.MangaParserSource
 import org.koitharu.kotatsu.parsers.model.MangaSource
 import java.util.EnumSet
 import java.util.Locale
@@ -33,8 +36,7 @@ import javax.inject.Inject
 @HiltViewModel
 class SourcesCatalogViewModel @Inject constructor(
 	private val repository: MangaSourcesRepository,
-	db: MangaDatabase,
-	settings: AppSettings,
+	private val settings: AppSettings,
 ) : BaseViewModel() {
 
 	val onActionDone = MutableEventFlow<ReversibleAction>()
@@ -51,7 +53,10 @@ class SourcesCatalogViewModel @Inject constructor(
 		),
 	)
 
-	val hasNewSources = repository.observeHasNewSources()
+	private val sourcesChanges = repository.observeAll().map { Unit }
+
+	val hasNewSources = sourcesChanges
+		.flatMapLatest { repository.observeHasNewSources() }
 		.stateIn(viewModelScope + Dispatchers.Default, SharingStarted.Lazily, false)
 
 	val contentTypes = MutableStateFlow<List<ContentType>>(emptyList())
@@ -59,9 +64,11 @@ class SourcesCatalogViewModel @Inject constructor(
 	val content: StateFlow<List<ListModel>> = combine(
 		searchQuery,
 		appliedFilter,
-		db.invalidationTrackerFlow(TABLE_SOURCES),
-	) { q, f, _ ->
-		buildSourcesList(f, q)
+		sourcesChanges,
+		settings.observeAsFlow(AppSettings.KEY_SOURCES_ENABLED_ALL) { isAllSourcesEnabled },
+		settings.observeAsFlow(AppSettings.KEY_DISABLE_NSFW) { isNsfwContentDisabled },
+	) { query, filter, _, _, _ ->
+		buildSourcesList(filter, query)
 	}.stateIn(viewModelScope + Dispatchers.Default, SharingStarted.Eagerly, listOf(LoadingState))
 
 	init {
@@ -72,7 +79,16 @@ class SourcesCatalogViewModel @Inject constructor(
 	}
 
 	fun performSearch(query: String?) {
-		searchQuery.value = query?.trim()
+		searchQuery.value = query?.trim()?.takeUnless { it.isEmpty() }
+	}
+
+	fun resetFilters() {
+		searchQuery.value = null
+		appliedFilter.value = SourcesCatalogFilter(
+			types = emptySet(),
+			locale = null,
+			isNewOnly = false,
+		)
 	}
 
 	fun setLocale(value: String?) {
@@ -102,37 +118,59 @@ class SourcesCatalogViewModel @Inject constructor(
 		appliedFilter.value = appliedFilter.value.copy(isNewOnly = value)
 	}
 
-	private suspend fun buildSourcesList(filter: SourcesCatalogFilter, query: String?): List<SourceCatalogItem> {
+	private suspend fun buildSourcesList(filter: SourcesCatalogFilter, query: String?): List<ListModel> {
+		if (settings.isAllSourcesEnabled) {
+			return listOf(
+				EmptyHint(
+					icon = R.drawable.ic_empty_feed,
+					textPrimary = R.string.all_sources_enabled,
+					textSecondary = R.string.no_manga_sources_catalog_text,
+					actionStringRes = 0,
+				),
+			)
+		}
 		val sources = repository.queryParserSources(
 			isDisabledOnly = true,
 			isNewOnly = filter.isNewOnly,
 			excludeBroken = false,
 			types = filter.types,
-			query = query,
+			query = null, // filtered below to match locale and language as well
 			locale = filter.locale,
 			sortOrder = SourcesSortOrder.ALPHABETIC,
 		)
-		return if (sources.isEmpty()) {
+		val result = if (query.isNullOrEmpty()) {
+			sources
+		} else {
+			sources.filter { it.matchesQuery(query) }
+		}
+		return if (result.isEmpty()) {
 			listOf(
-				if (query == null) {
-					SourceCatalogItem.Hint(
-						icon = R.drawable.ic_empty_feed,
-						title = R.string.no_manga_sources,
-						text = R.string.no_manga_sources_catalog_text,
-					)
-				} else {
-					SourceCatalogItem.Hint(
-						icon = R.drawable.ic_empty_feed,
-						title = R.string.nothing_found,
-						text = R.string.no_manga_sources_found,
-					)
-				},
+				EmptyHint(
+					icon = R.drawable.ic_empty_feed,
+					textPrimary = if (query == null) R.string.no_manga_sources else R.string.nothing_found,
+					textSecondary = if (query == null) {
+						R.string.no_manga_sources_catalog_text
+					} else {
+						R.string.no_manga_sources_found
+					},
+					actionStringRes = if (query != null || filter.isActive) R.string.reset_filter else 0,
+				),
 			)
 		} else {
-			sources.map {
+			result.map {
 				SourceCatalogItem.Source(source = it)
 			}
 		}
+	}
+
+	private fun MangaParserSource.matchesQuery(query: String): Boolean {
+		if (title.contains(query, ignoreCase = true) || name.contains(query, ignoreCase = true)) {
+			return true
+		}
+		val sourceLocale = locale.toLocaleOrNull() ?: return false
+		return sourceLocale.language.contains(query, ignoreCase = true) ||
+			sourceLocale.getDisplayLanguage(sourceLocale).contains(query, ignoreCase = true) ||
+			sourceLocale.getDisplayLanguage(Locale.getDefault()).contains(query, ignoreCase = true)
 	}
 
 	@WorkerThread

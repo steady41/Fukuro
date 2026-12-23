@@ -10,7 +10,6 @@
 	android:ellipsize="end"
 	android:gravity="center_vertical"
 	android:minHeight="?listPreferredItemHeightSmall"
-	android:orientation="horizontal"
 	android:paddingStart="?listPreferredItemPaddingStart"
 	android:paddingEnd="?listPreferredItemPaddingEnd"
 	android:singleLine="true"

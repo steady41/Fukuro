@@ -14,7 +14,6 @@ import org.koitharu.kotatsu.stats.domain.StatsPeriod
 import org.koitharu.kotatsu.stats.domain.StatsRecord
 import java.util.NavigableMap
 import java.util.TreeMap
-import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 
 class StatsRepository @Inject constructor(
@@ -23,11 +22,7 @@ class StatsRepository @Inject constructor(
 ) {
 
 	suspend fun getReadingStats(period: StatsPeriod, categories: Set<Long>): List<StatsRecord> {
-		val fromDate = if (period == StatsPeriod.ALL) {
-			0L
-		} else {
-			System.currentTimeMillis() - TimeUnit.DAYS.toMillis(period.days.toLong())
-		}
+		val fromDate = period.startTimestamp()
 		val stats = db.getStatsDao().getDurationStats(fromDate, null, categories)
 		val result = ArrayList<StatsRecord>(stats.size)
 		var other = StatsRecord(null, 0)
@@ -59,10 +54,6 @@ class StatsRepository @Inject constructor(
 			dao.getAverageTimePerPage()
 		}
 		time
-	}
-
-	suspend fun getTotalPagesRead(mangaId: Long): Int {
-		return db.getStatsDao().getReadPagesCount(mangaId)
 	}
 
 	suspend fun getMangaTimeline(mangaId: Long): NavigableMap<Long, Int> {

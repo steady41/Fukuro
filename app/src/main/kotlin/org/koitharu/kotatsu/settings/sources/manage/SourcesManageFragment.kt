@@ -21,6 +21,7 @@ import org.koitharu.kotatsu.core.nav.router
 import org.koitharu.kotatsu.core.os.AppShortcutManager
 import org.koitharu.kotatsu.core.prefs.AppSettings
 import org.koitharu.kotatsu.core.ui.BaseFragment
+import org.koitharu.kotatsu.core.ui.dialog.buildAlertDialog
 import org.koitharu.kotatsu.core.ui.util.RecyclerViewOwner
 import org.koitharu.kotatsu.core.ui.util.ReversibleActionObserver
 import org.koitharu.kotatsu.core.util.ext.addMenuProvider
@@ -163,7 +164,11 @@ class SourcesManageFragment :
 			}
 
 			R.id.action_disable_all -> {
-				viewModel.disableAll()
+				buildAlertDialog(requireContext()) {
+					setTitle(R.string.disable_all)
+					setPositiveButton(R.string.disable) { _, _ -> viewModel.disableAll() }
+					setNegativeButton(android.R.string.cancel, null)
+				}.show()
 				true
 			}
 

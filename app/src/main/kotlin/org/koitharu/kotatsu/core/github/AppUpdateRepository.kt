@@ -57,13 +57,17 @@ class AppUpdateRepository @Inject constructor(
 			val asset = json.optJSONArray("assets")?.find { jo ->
 				jo.optString("content_type") == CONTENT_TYPE_APK
 			} ?: return@mapJSONNotNull null
+			val apkUrl = asset.optString("browser_download_url")
+			if (apkUrl.isBlank()) {
+				return@mapJSONNotNull null
+			}
 			AppVersion(
 				id = json.getLong("id"),
-				url = json.getString("html_url"),
-				name = json.getString("name").removePrefix("v"),
-				apkSize = asset.getLong("size"),
-				apkUrl = asset.getString("browser_download_url"),
-				description = json.getString("body"),
+				url = json.optString("html_url"),
+				name = json.optString("name").ifBlank { json.optString("tag_name") }.removePrefix("v"),
+				apkSize = asset.optLong("size"),
+				apkUrl = apkUrl,
+				description = json.optString("body"),
 			)
 		}
 	}

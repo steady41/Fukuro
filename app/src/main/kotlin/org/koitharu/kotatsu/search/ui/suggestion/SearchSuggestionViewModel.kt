@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.plus
+import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.core.prefs.AppSettings
 import org.koitharu.kotatsu.core.prefs.SearchSuggestionType
 import org.koitharu.kotatsu.core.prefs.observeAsFlow
@@ -75,8 +76,10 @@ class SearchSuggestionViewModel @Inject constructor(
 
 	fun saveQuery(query: String) {
 		if (!settings.isIncognitoModeEnabled) {
-			repository.saveSearchQuery(query)
-			invalidationTrigger.value++
+			launchJob(Dispatchers.Default) {
+				repository.saveSearchQuery(query)
+				invalidationTrigger.value++
+			}
 		}
 	}
 
@@ -105,7 +108,7 @@ class SearchSuggestionViewModel @Inject constructor(
 		enabledSources: Set<String>,
 		types: Set<SearchSuggestionType>,
 	): List<SearchSuggestionItem> = coroutineScope {
-		listOfNotNull(
+		val items = listOfNotNull(
 			if (SearchSuggestionType.GENRES in types) {
 				async { getTags(searchQuery) }
 			} else {
@@ -144,6 +147,11 @@ class SearchSuggestionViewModel @Inject constructor(
 				null
 			},
 		).flatMap { it.await() }
+		if (items.isEmpty() && searchQuery.isNotEmpty() && types.isNotEmpty()) {
+			listOf(SearchSuggestionItem.Text(R.string.nothing_found, null))
+		} else {
+			items
+		}
 	}
 
 	private suspend fun getAuthors(searchQuery: String): List<SearchSuggestionItem> = runCatchingCancellable {

@@ -15,15 +15,22 @@ import androidx.core.view.PointerIconCompat
 import androidx.core.view.ViewCompat
 import org.koitharu.kotatsu.core.util.ext.getThemeColor
 import org.koitharu.kotatsu.core.util.ext.resolveDp
+import org.koitharu.kotatsu.core.util.ext.resolveSp
 import org.koitharu.kotatsu.parsers.util.replaceWith
 import kotlin.math.atan2
 import kotlin.math.sqrt
+import com.google.android.material.R as materialR
 
 class PieChartView @JvmOverloads constructor(
 	context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
 ) : View(context, attrs, defStyleAttr), GestureDetector.OnGestureListener {
 
 	private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+	private val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+		textAlign = Paint.Align.CENTER
+		color = context.getThemeColor(materialR.attr.colorOnSurface)
+		textSize = context.resources.resolveSp(14f)
+	}
 	private val activePointerIcon = PointerIconCompat.getSystemIcon(context, PointerIconCompat.TYPE_HAND)
 	private val segments = ArrayList<Segment>()
 	private val chartBounds = RectF()
@@ -33,6 +40,12 @@ class PieChartView @JvmOverloads constructor(
 	private var highlightedSegment = -1
 
 	var onSegmentClickListener: OnSegmentClickListener? = null
+
+	var centerText: CharSequence? = null
+		set(value) {
+			field = value
+			invalidate()
+		}
 
 	init {
 		touchDetector.setIsLongpressEnabled(false)
@@ -72,6 +85,14 @@ class PieChartView @JvmOverloads constructor(
 		paint.style = Paint.Style.FILL
 		paint.color = clearColor
 		canvas.drawCircle(chartBounds.centerX(), chartBounds.centerY(), chartBounds.height() / 4f, paint)
+		centerText?.takeIf { it.isNotEmpty() }?.let { text ->
+			labelPaint.textSize = minOf(
+				context.resources.resolveSp(14f),
+				chartBounds.height() / 8f,
+			)
+			val y = chartBounds.centerY() - (labelPaint.ascent() + labelPaint.descent()) / 2f
+			canvas.drawText(text, 0, text.length, chartBounds.centerX(), y, labelPaint)
+		}
 	}
 
 	override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {

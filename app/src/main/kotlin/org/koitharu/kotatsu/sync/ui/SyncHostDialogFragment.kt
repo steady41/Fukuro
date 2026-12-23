@@ -65,7 +65,11 @@ class SyncHostDialogFragment : AlertDialogFragment<PreferenceDialogAutocompletet
 	override fun onClick(dialog: DialogInterface, which: Int) {
 		when (which) {
 			DialogInterface.BUTTON_POSITIVE -> {
-				val result = requireViewBinding().edit.text?.toString().orEmpty()
+				val result = requireViewBinding().edit.text?.toString()?.trim().orEmpty()
+				if (result.isEmpty()) {
+					requireViewBinding().edit.error = getString(R.string.invalid_server_address_message)
+					return
+				}
 				var scheme = ""
 				if (!result.isHttpUrl()) {
 					scheme = "http://"

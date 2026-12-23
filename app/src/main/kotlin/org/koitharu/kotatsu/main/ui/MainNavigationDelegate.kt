@@ -34,6 +34,7 @@ import org.koitharu.kotatsu.core.prefs.NavItem
 import org.koitharu.kotatsu.core.ui.util.RecyclerViewOwner
 import org.koitharu.kotatsu.core.ui.widgets.SlidingBottomNavigationView
 import org.koitharu.kotatsu.core.util.ext.buildBundle
+import org.koitharu.kotatsu.core.util.ext.isAnimationsEnabled
 import org.koitharu.kotatsu.core.util.ext.setContentDescriptionAndTooltip
 import org.koitharu.kotatsu.core.util.ext.smoothScrollToTop
 import org.koitharu.kotatsu.databinding.NavigationRailFabBinding
@@ -48,6 +49,7 @@ import java.util.LinkedList
 import com.google.android.material.R as materialR
 
 private const val TAG_PRIMARY = "primary"
+private const val TAB_TRANSITION_DURATION_MS = 180L
 
 class MainNavigationDelegate(
 	private val navBar: NavigationBarView,
@@ -58,6 +60,7 @@ class MainNavigationDelegate(
 	NavigationBarView.OnItemReselectedListener, View.OnClickListener {
 
 	private val listeners = LinkedList<OnFragmentChangedListener>()
+	private var isPrimaryFragmentPending = false
 	val navRailHeader = (navBar as? NavigationRailView)?.headerView?.let {
 		NavigationRailFabBinding.bind(it)
 	}
@@ -145,7 +148,16 @@ class MainNavigationDelegate(
 	}
 
 	fun syncSelectedItem() {
-		val fragment = primaryFragment ?: return
+		val fragment = primaryFragment
+		if (fragment == null) {
+			if (!isPrimaryFragmentPending) {
+				// The tab was selected but the fragment was not restored (e.g. the process was killed
+				// before the transaction was committed), so recreate it from the restored selection
+				val itemId = navBar.selectedItemId.takeIf { it != 0 } ?: firstItem()?.itemId ?: return
+				onNavigationItemSelected(itemId)
+			}
+			return
+		}
 		onFragmentChanged(fragment, fromUser = false)
 		val itemId = getItemId(fragment)
 		if (navBar.selectedItemId != itemId) {
@@ -222,17 +234,34 @@ class MainNavigationDelegate(
 		val args = buildBundle(1) {
 			putBoolean(AppRouter.KEY_IS_BOTTOMTAB, true)
 		}
-		fragment.enterTransition = MaterialFadeThrough()
+		if (navBar.context.isAnimationsEnabled) {
+			fragment.enterTransition = createTabTransition()
+			primaryFragment?.exitTransition = createTabTransition()
+		}
+		isPrimaryFragmentPending = true
 		fragmentManager.beginTransaction()
 			.setReorderingAllowed(true)
 			.replace(R.id.container, fragmentClass, args, TAG_PRIMARY)
-			.runOnCommit { onFragmentChanged(fragment, fromUser = true) }
+			.runOnCommit {
+				isPrimaryFragmentPending = false
+				onFragmentChanged(fragment, fromUser = true)
+			}
 			.commit()
 		return true
 	}
 
+	private fun createTabTransition() = MaterialFadeThrough().apply {
+		duration = TAB_TRANSITION_DURATION_MS
+	}
+
 	private fun onNavigationItemReselected() {
-		val recyclerView = (primaryFragment as? RecyclerViewOwner)?.recyclerView ?: return
+		val fragment = primaryFragment ?: return
+		// NavigationBarView re-selects its item during state restore (rotation, process death),
+		// which must not reset the scroll position; a real reselect happens when the fragment is resumed
+		if (!fragment.isResumed) {
+			return
+		}
+		val recyclerView = (fragment as? RecyclerViewOwner)?.recyclerView ?: return
 		recyclerView.smoothScrollToTop()
 	}
 

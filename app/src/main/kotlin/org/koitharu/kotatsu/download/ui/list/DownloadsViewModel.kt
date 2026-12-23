@@ -14,8 +14,11 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.plus
@@ -40,6 +43,7 @@ import org.koitharu.kotatsu.list.ui.model.ListModel
 import org.koitharu.kotatsu.list.ui.model.LoadingState
 import org.koitharu.kotatsu.local.data.LocalMangaRepository
 import org.koitharu.kotatsu.local.data.LocalStorageChanges
+import org.koitharu.kotatsu.local.data.LocalStorageManager
 import org.koitharu.kotatsu.local.domain.model.LocalManga
 import org.koitharu.kotatsu.parsers.model.Manga
 import org.koitharu.kotatsu.parsers.util.mapToSet
@@ -55,6 +59,7 @@ class DownloadsViewModel @Inject constructor(
 	private val mangaRepositoryFactory: MangaRepository.Factory,
 	@LocalStorageChanges private val localStorageChanges: MutableSharedFlow<LocalManga?>,
 	private val localMangaRepository: LocalMangaRepository,
+	private val storageManager: LocalStorageManager,
 ) : BaseViewModel() {
 
 	private val mangaCache = LongSparseArray<Manga>()
@@ -88,6 +93,18 @@ class DownloadsViewModel @Inject constructor(
 		it?.any { x -> !x.workState.isFinished } == true
 	}.stateIn(viewModelScope + Dispatchers.Default, SharingStarted.WhileSubscribed(5000), false)
 
+	val hasFailedWorks = works.map {
+		it?.any { x -> x.workState == WorkInfo.State.FAILED } == true
+	}.stateIn(viewModelScope + Dispatchers.Default, SharingStarted.WhileSubscribed(5000), false)
+
+	val storageSummary = works
+		.mapNotNull { list -> list?.count { x -> x.workState.isFinished } }
+		.distinctUntilChanged()
+		.debounce(STORAGE_REFRESH_DELAY)
+		.map { loadStorageSummary() }
+		.withErrorHandling()
+		.stateIn(viewModelScope + Dispatchers.Default, SharingStarted.WhileSubscribed(5000), null)
+
 	fun cancel(id: UUID) {
 		launchJob(Dispatchers.Default) {
 			workScheduler.cancel(id)
@@ -97,12 +114,16 @@ class DownloadsViewModel @Inject constructor(
 	fun cancel(ids: Set<Long>) {
 		launchJob(Dispatchers.Default) {
 			val snapshot = works.value ?: return@launchJob
+			var isCancelled = false
 			for (work in snapshot) {
-				if (work.id.mostSignificantBits in ids) {
+				if (work.id.mostSignificantBits in ids && !work.workState.isFinished) {
 					workScheduler.cancel(work.id)
+					isCancelled = true
 				}
 			}
-			onActionDone.call(ReversibleAction(R.string.downloads_cancelled, null))
+			if (isCancelled) {
+				onActionDone.call(ReversibleAction(R.string.downloads_cancelled, null))
+			}
 		}
 	}
 
@@ -115,12 +136,16 @@ class DownloadsViewModel @Inject constructor(
 
 	fun pause(ids: Set<Long>) {
 		val snapshot = works.value ?: return
+		var isPaused = false
 		for (work in snapshot) {
-			if (work.id.mostSignificantBits in ids) {
+			if (work.id.mostSignificantBits in ids && work.canPause) {
 				workScheduler.pause(work.id)
+				isPaused = true
 			}
 		}
-		onActionDone.call(ReversibleAction(R.string.downloads_paused, null))
+		if (isPaused) {
+			onActionDone.call(ReversibleAction(R.string.downloads_paused, null))
+		}
 	}
 
 	fun pauseAll() {
@@ -141,7 +166,7 @@ class DownloadsViewModel @Inject constructor(
 		val snapshot = works.value ?: return
 		var isResumed = false
 		for (work in snapshot) {
-			if (work.workState == WorkInfo.State.RUNNING && work.isPaused) {
+			if (work.canResume) {
 				workScheduler.resume(work.id)
 				isResumed = true
 			}
@@ -153,12 +178,55 @@ class DownloadsViewModel @Inject constructor(
 
 	fun resume(ids: Set<Long>) {
 		val snapshot = works.value ?: return
+		var isResumed = false
 		for (work in snapshot) {
-			if (work.id.mostSignificantBits in ids) {
+			if (work.id.mostSignificantBits in ids && work.canResume) {
 				workScheduler.resume(work.id)
+				isResumed = true
 			}
 		}
-		onActionDone.call(ReversibleAction(R.string.downloads_resumed, null))
+		if (isResumed) {
+			onActionDone.call(ReversibleAction(R.string.downloads_resumed, null))
+		}
+	}
+
+	fun retry(id: UUID) {
+		launchJob(Dispatchers.Default) {
+			workScheduler.retry(id)
+		}
+	}
+
+	fun pause(id: UUID) {
+		if (works.value?.find { it.id == id }?.canPause == true) {
+			workScheduler.pause(id)
+		}
+	}
+
+	fun resume(id: UUID) {
+		if (works.value?.find { it.id == id }?.canResume == true) {
+			workScheduler.resume(id)
+		}
+	}
+
+	fun skip(id: UUID) {
+		workScheduler.skip(id)
+	}
+
+	fun skipAll(id: UUID) {
+		workScheduler.skipAll(id)
+	}
+
+	fun retryFailed() {
+		launchJob(Dispatchers.Default) {
+			val snapshot = works.value ?: return@launchJob
+			val failed = snapshot.filter { it.workState == WorkInfo.State.FAILED }
+			for (work in failed) {
+				workScheduler.retry(work.id)
+			}
+			if (failed.isNotEmpty()) {
+				onActionDone.call(ReversibleAction(R.string.download_started, null))
+			}
+		}
 	}
 
 	fun remove(ids: Set<Long>) {
@@ -169,6 +237,9 @@ class DownloadsViewModel @Inject constructor(
 				if (work.id.mostSignificantBits in ids) {
 					uuids.add(work.id)
 				}
+			}
+			if (uuids.isEmpty()) {
+				return@launchJob
 			}
 			workScheduler.delete(uuids)
 			onActionDone.call(ReversibleAction(R.string.downloads_removed, null))
@@ -312,6 +383,7 @@ class DownloadsViewModel @Inject constructor(
 			return chapters.mapNotNullTo(ArrayList(size)) {
 				if (chapterIds == null || it.id in chapterIds) {
 					DownloadChapter(
+						id = it.id,
 						number = it.numberString(),
 						name = it.name,
 						isDownloaded = it.id in localChapters,
@@ -329,7 +401,19 @@ class DownloadsViewModel @Inject constructor(
 		}
 	}.stateIn(viewModelScope + Dispatchers.Default, SharingStarted.Eagerly, null)
 
+	private suspend fun loadStorageSummary() = StorageSummary(
+		used = storageManager.computeStorageSize(),
+		available = storageManager.computeAvailableSize(),
+	)
+
 	private suspend fun tryLoad(manga: Manga) = runCatchingCancellable {
 		mangaRepositoryFactory.create(manga.source).getDetails(manga)
 	}.getOrNull()
 }
+
+data class StorageSummary(
+	val used: Long,
+	val available: Long,
+)
+
+private const val STORAGE_REFRESH_DELAY = 1_000L

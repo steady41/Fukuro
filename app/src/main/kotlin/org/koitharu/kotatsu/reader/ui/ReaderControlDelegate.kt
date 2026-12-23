@@ -140,6 +140,8 @@ class ReaderControlDelegate(
 
 		fun onBookmarkClick()
 
+		fun openPagesSheet()
+
 		fun openMenu()
 
 		fun onSavePageClick()

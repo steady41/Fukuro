@@ -52,7 +52,7 @@ fun categoryAD(
 				item.mangaCount,
 			)
 		}
-		binding.imageViewTracker.isVisible = item.category.isTrackingEnabled
+		binding.imageViewTracker.isVisible = item.isTrackerEnabled && item.category.isTrackingEnabled
 		binding.imageViewHidden.isGone = item.category.isVisibleInLibrary
 		binding.coversView.setCoversAsync(item.covers)
 	}

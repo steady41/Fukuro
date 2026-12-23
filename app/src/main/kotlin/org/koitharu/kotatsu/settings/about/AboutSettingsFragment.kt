@@ -35,6 +35,10 @@ class AboutSettingsFragment : BasePreferenceFragment(R.string.about) {
 			isEnabled = VersionId(BuildConfig.VERSION_NAME).isStable
 			if (!isEnabled) isChecked = true
 		}
+		bindLink(AppSettings.KEY_LINK_MANUAL, R.string.url_user_manual)
+		bindLink(AppSettings.KEY_LINK_GITHUB, R.string.url_github)
+		bindLink(AppSettings.KEY_LINK_WEBLATE, R.string.url_weblate)
+		bindLink(AppSettings.KEY_LINK_TELEGRAM, R.string.url_telegram, R.string.url_telegram_web)
 	}
 
 	override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
@@ -89,13 +93,23 @@ class AboutSettingsFragment : BasePreferenceFragment(R.string.about) {
 		}
 	}
 
+	private fun bindLink(key: String, @StringRes vararg urls: Int) {
+		findPreference<Preference>(key)?.isVisible = urls.any { getString(it).isNotBlank() }
+	}
+
 	private fun openLink(
 		@StringRes url: Int,
 		title: CharSequence?
-	): Boolean = if (router.openExternalBrowser(getString(url), title)) {
-		true
-	} else {
-		Snackbar.make(listView, R.string.operation_not_supported, Snackbar.LENGTH_SHORT).show()
-		false
+	): Boolean {
+		val link = getString(url)
+		if (link.isBlank()) {
+			return false
+		}
+		return if (router.openExternalBrowser(link, title)) {
+			true
+		} else {
+			Snackbar.make(listView, R.string.operation_not_supported, Snackbar.LENGTH_SHORT).show()
+			false
+		}
 	}
 }

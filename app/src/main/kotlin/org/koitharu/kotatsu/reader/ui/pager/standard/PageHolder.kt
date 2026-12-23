@@ -15,7 +15,6 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.isVisible
 import androidx.core.view.setMargins
-import androidx.core.view.updateLayoutParams
 import androidx.lifecycle.LifecycleOwner
 import com.davemorrissey.labs.subscaleview.SubsamplingScaleImageView
 import org.koitharu.kotatsu.R
@@ -125,23 +124,30 @@ open class PageHolder(
 	@SuppressLint("RtlHardcoded")
 	@RequiresApi(Build.VERSION_CODES.S)
 	protected open fun applyRoundedCorners(insets: WindowInsets) {
-		binding.textViewNumber.updateLayoutParams<FrameLayout.LayoutParams> {
-			val baseMargin = context.resources.getDimensionPixelOffset(R.dimen.margin_small)
-			val absoluteGravity = Gravity.getAbsoluteGravity(gravity, layoutDirection)
-			val corner = when {
-				absoluteGravity and Gravity.LEFT == Gravity.LEFT -> {
-					insets.getRoundedCorner(RoundedCorner.POSITION_BOTTOM_LEFT)
-				}
-
-				absoluteGravity and Gravity.RIGHT == Gravity.RIGHT -> {
-					insets.getRoundedCorner(RoundedCorner.POSITION_BOTTOM_RIGHT)
-				}
-
-				else -> {
-					null
-				}
+		val view = binding.textViewNumber
+		val lp = view.layoutParams as? FrameLayout.LayoutParams ?: return
+		val baseMargin = context.resources.getDimensionPixelOffset(R.dimen.margin_small)
+		val absoluteGravity = Gravity.getAbsoluteGravity(lp.gravity, view.layoutDirection)
+		val corner = when {
+			absoluteGravity and Gravity.LEFT == Gravity.LEFT -> {
+				insets.getRoundedCorner(RoundedCorner.POSITION_BOTTOM_LEFT)
 			}
-			setMargins(baseMargin + (corner?.radius ?: 0))
+
+			absoluteGravity and Gravity.RIGHT == Gravity.RIGHT -> {
+				insets.getRoundedCorner(RoundedCorner.POSITION_BOTTOM_RIGHT)
+			}
+
+			else -> {
+				null
+			}
+		}
+		val margin = baseMargin + (corner?.radius ?: 0)
+		if (
+			lp.leftMargin != margin || lp.topMargin != margin ||
+			lp.rightMargin != margin || lp.bottomMargin != margin
+		) {
+			lp.setMargins(margin)
+			view.layoutParams = lp
 		}
 	}
 

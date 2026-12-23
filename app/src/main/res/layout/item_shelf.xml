@@ -5,12 +5,12 @@
 	android:layout_width="match_parent"
 	android:layout_height="wrap_content"
 	android:padding="4dp"
-	android:theme="@style/Theme.Kotatsu.AppWidgetContainer"
+	android:theme="@style/Theme.Fukuro.AppWidgetContainer"
 	tools:layout_width="116dp">
 
 	<LinearLayout
 		android:id="@+id/rootLayout"
-		android:layout_width="wrap_content"
+		android:layout_width="@dimen/widget_cover_width"
 		android:layout_height="wrap_content"
 		android:layout_gravity="center_horizontal"
 		android:background="@drawable/bg_appwidget_card"
@@ -35,9 +35,10 @@
 			android:elegantTextHeight="false"
 			android:ellipsize="end"
 			android:lines="2"
-			android:paddingHorizontal="6dp"
 			android:paddingTop="2dp"
 			android:paddingBottom="4dp"
+			android:paddingStart="6dp"
+			android:paddingEnd="6dp"
 			android:textColor="?android:attr/textColorPrimary"
 			android:textSize="12sp"
 			tools:text="@tools:sample/lorem" />

@@ -82,8 +82,11 @@ private fun showSourceMenu(
 	menu.inflate(R.menu.popup_source_config)
 	menu.menu.findItem(R.id.action_shortcut)
 		?.isVisible = ShortcutManagerCompat.isRequestPinShortcutSupported(anchor.context)
-	menu.menu.findItem(R.id.action_pin)?.isVisible = item.isEnabled
-	menu.menu.findItem(R.id.action_pin)?.isChecked = item.isPinned
+	menu.menu.findItem(R.id.action_pin)?.apply {
+		isVisible = item.isEnabled
+		isChecked = item.isPinned
+		title = anchor.context.getString(if (item.isPinned) R.string.unpin else R.string.pin)
+	}
 	menu.menu.findItem(R.id.action_lift)?.isVisible = item.isDraggable
 	menu.setOnMenuItemClickListener {
 		when (it.itemId) {

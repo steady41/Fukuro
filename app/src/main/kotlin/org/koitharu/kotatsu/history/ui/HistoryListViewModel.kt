@@ -42,6 +42,7 @@ import org.koitharu.kotatsu.list.ui.model.toErrorState
 import org.koitharu.kotatsu.parsers.model.Manga
 import java.time.Instant
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 import javax.inject.Inject
 import org.koitharu.kotatsu.local.data.LocalStorageChanges
 import org.koitharu.kotatsu.local.domain.model.LocalManga
@@ -81,6 +82,7 @@ class HistoryListViewModel @Inject constructor(
 
 	private val limit = MutableStateFlow(PAGE_SIZE)
 	private val isPaginationReady = AtomicBoolean(false)
+	private val loadedItemsCount = AtomicInteger(0)
 
 	val isStatsEnabled = settings.observeAsStateFlow(
 		scope = viewModelScope + Dispatchers.Default,
@@ -108,21 +110,19 @@ class HistoryListViewModel @Inject constructor(
 
 	fun clearHistory(minDate: Instant?) {
 		launchJob(Dispatchers.Default) {
-			val stringRes = if (minDate == null) {
-				repository.clear()
-				R.string.history_cleared
+			val (stringRes, handle) = if (minDate == null) {
+				R.string.history_cleared to repository.clear()
 			} else {
-				repository.deleteAfter(minDate.toEpochMilli())
-				R.string.removed_from_history
+				R.string.removed_from_history to repository.deleteAfter(minDate.toEpochMilli())
 			}
-			onActionDone.call(ReversibleAction(stringRes, null))
+			onActionDone.call(ReversibleAction(stringRes, handle))
 		}
 	}
 
 	fun removeNotFavorite() {
 		launchJob(Dispatchers.Default) {
-			repository.deleteNotFavorite()
-			onActionDone.call(ReversibleAction(R.string.removed_from_history, null))
+			val handle = repository.deleteNotFavorite()
+			onActionDone.call(ReversibleAction(R.string.removed_from_history, handle))
 		}
 	}
 
@@ -143,6 +143,9 @@ class HistoryListViewModel @Inject constructor(
 	}
 
 	fun requestMoreItems() {
+		if (loadedItemsCount.get() < limit.value) {
+			return
+		}
 		if (isPaginationReady.compareAndSet(true, false)) {
 			limit.value += PAGE_SIZE
 		}
@@ -155,7 +158,9 @@ class HistoryListViewModel @Inject constructor(
 	) { order, filters, limit ->
 		isPaginationReady.set(false)
 		repository.observeAllWithHistory(order, filters, limit)
-	}.flattenLatest()
+	}.flattenLatest().onEach {
+		loadedItemsCount.set(it.size)
+	}
 
 	private suspend fun mapList(
 		list: List<MangaWithHistory>,
@@ -164,11 +169,12 @@ class HistoryListViewModel @Inject constructor(
 		filters: Set<ListFilterOption>,
 		isIncognito: Boolean,
 	): List<ListModel> {
+		val hasUserFilters = filters.any { it != ListFilterOption.SFW }
 		if (list.isEmpty()) {
-			return if (filters.isEmpty()) {
-				listOf(getEmptyState(hasFilters = false))
-			} else {
+			return if (hasUserFilters) {
 				listOfNotNull(quickFilter.filterItem(filters), getEmptyState(hasFilters = true))
+			} else {
+				listOf(getEmptyState(hasFilters = false))
 			}
 		}
 		val result = ArrayList<ListModel>((if (grouped) (list.size * 1.4).toInt() else list.size) + 2)
@@ -183,9 +189,7 @@ class HistoryListViewModel @Inject constructor(
 		}
 		val order = sortOrder.value
 		var prevHeader: ListHeader? = null
-		var isEmpty = true
 		for ((manga, history) in list) {
-			isEmpty = false
 			if (grouped) {
 				val header = history.header(order)
 				if (header != prevHeader) {
@@ -196,9 +200,6 @@ class HistoryListViewModel @Inject constructor(
 				}
 			}
 			result += mangaListMapper.toListModel(manga, mode)
-		}
-		if (filters.isNotEmpty() && isEmpty) {
-			result += getEmptyState(hasFilters = true)
 		}
 		return result
 	}

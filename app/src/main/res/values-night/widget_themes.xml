@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+	<!--
+		Dark variant of the app widget container for API < 31.
+		API 31+ variants are defined in values-v31 and values-night-v31.
+	-->
+	<style name="Theme.Fukuro.AppWidgetContainer" parent="@style/Theme.MaterialComponents">
+		<item name="android:colorBackground">@color/fukuro_background</item>
+		<item name="android:panelColorBackground">@color/fukuro_primaryContainer</item>
+	</style>
+
+</resources>

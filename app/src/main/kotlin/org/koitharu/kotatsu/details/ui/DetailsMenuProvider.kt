@@ -43,6 +43,16 @@ class DetailsMenuProvider(
 
 	override fun onPrepareMenu(menu: Menu) {
 		val manga = viewModel.manga.value
+		menu.findItem(R.id.action_favourite)?.run {
+			isVisible = manga != null
+			setIcon(
+				if (viewModel.favouriteCategories.value.isEmpty()) {
+					R.drawable.ic_heart_outline
+				} else {
+					R.drawable.ic_heart
+				},
+			)
+		}
 		menu.findItem(R.id.action_share).isVisible = manga != null && AppRouter.isShareSupported(manga)
 		menu.findItem(R.id.action_save).isVisible = manga?.source != null && manga.source != LocalMangaSource
 		menu.findItem(R.id.action_delete).isVisible = manga?.source == LocalMangaSource
@@ -59,6 +69,10 @@ class DetailsMenuProvider(
 		when (menuItem.itemId) {
 			R.id.action_share -> {
 				router.showShareDialog(manga)
+			}
+
+			R.id.action_favourite -> {
+				router.showFavoriteDialog(manga)
 			}
 
 			R.id.action_delete -> {
