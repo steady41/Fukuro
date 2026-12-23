@@ -60,7 +60,8 @@ class StatsCollector @Inject constructor(
 
 	@Synchronized
 	fun onPause(mangaId: Long) {
-		val entry = stats.remove(mangaId) ?: return
+		val entry = stats[mangaId] ?: return
+		stats.remove(mangaId)
 		// Save the last chunk of the session, it is never committed otherwise
 		val duration = System.currentTimeMillis() - entry.stats.startedAt
 		if (duration > 0) {

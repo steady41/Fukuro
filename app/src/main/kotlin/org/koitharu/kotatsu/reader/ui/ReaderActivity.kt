@@ -509,7 +509,7 @@ class ReaderActivity :
     }
 
     override fun openPagesSheet() {
-        AppRouter.from(this)?.showChapterPagesSheet()
+        AppRouter.from(findViewById(android.R.id.content))?.showChapterPagesSheet()
     }
 
     override fun onSavePageClick() {

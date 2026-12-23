@@ -18,6 +18,7 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -149,26 +150,28 @@ private fun FukuroTheme(content: @Composable () -> Unit) {
 	val baseScheme = if (context.resources.isNightMode) darkColorScheme() else lightColorScheme()
 	MaterialTheme(
 		colorScheme = baseScheme.copy(
-			primary = context.getThemeColor(appcompatR.attr.colorPrimary),
-			onPrimary = context.getThemeColor(materialR.attr.colorOnPrimary),
-			primaryContainer = context.getThemeColor(materialR.attr.colorPrimaryContainer),
-			onPrimaryContainer = context.getThemeColor(materialR.attr.colorOnPrimaryContainer),
-			secondary = context.getThemeColor(materialR.attr.colorSecondary),
-			onSecondary = context.getThemeColor(materialR.attr.colorOnSecondary),
-			secondaryContainer = context.getThemeColor(materialR.attr.colorSecondaryContainer),
-			onSecondaryContainer = context.getThemeColor(materialR.attr.colorOnSecondaryContainer),
-			tertiary = context.getThemeColor(materialR.attr.colorTertiary),
-			onTertiary = context.getThemeColor(materialR.attr.colorOnTertiary),
-			background = context.getThemeColor(materialR.attr.colorSurface),
-			onBackground = context.getThemeColor(materialR.attr.colorOnSurface),
-			surface = context.getThemeColor(materialR.attr.colorSurface),
-			onSurface = context.getThemeColor(materialR.attr.colorOnSurface),
-			surfaceVariant = context.getThemeColor(materialR.attr.colorSurfaceVariant),
-			onSurfaceVariant = context.getThemeColor(materialR.attr.colorOnSurfaceVariant),
-			outline = context.getThemeColor(materialR.attr.colorOutline),
-			error = context.getThemeColor(appcompatR.attr.colorError),
-			onError = context.getThemeColor(materialR.attr.colorOnError),
+			primary = context.themeColor(appcompatR.attr.colorPrimary),
+			onPrimary = context.themeColor(materialR.attr.colorOnPrimary),
+			primaryContainer = context.themeColor(materialR.attr.colorPrimaryContainer),
+			onPrimaryContainer = context.themeColor(materialR.attr.colorOnPrimaryContainer),
+			secondary = context.themeColor(materialR.attr.colorSecondary),
+			onSecondary = context.themeColor(materialR.attr.colorOnSecondary),
+			secondaryContainer = context.themeColor(materialR.attr.colorSecondaryContainer),
+			onSecondaryContainer = context.themeColor(materialR.attr.colorOnSecondaryContainer),
+			tertiary = context.themeColor(materialR.attr.colorTertiary),
+			onTertiary = context.themeColor(materialR.attr.colorOnTertiary),
+			background = context.themeColor(materialR.attr.colorSurface),
+			onBackground = context.themeColor(materialR.attr.colorOnSurface),
+			surface = context.themeColor(materialR.attr.colorSurface),
+			onSurface = context.themeColor(materialR.attr.colorOnSurface),
+			surfaceVariant = context.themeColor(materialR.attr.colorSurfaceVariant),
+			onSurfaceVariant = context.themeColor(materialR.attr.colorOnSurfaceVariant),
+			outline = context.themeColor(materialR.attr.colorOutline),
+			error = context.themeColor(appcompatR.attr.colorError),
+			onError = context.themeColor(materialR.attr.colorOnError),
 		),
 		content = content,
 	)
 }
+
+private fun android.content.Context.themeColor(attr: Int): Color = Color(getThemeColor(attr))

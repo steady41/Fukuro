@@ -40,11 +40,11 @@ private fun View.flashHighlight() {
 	val highlight = context.getThemeDrawable(materialR.attr.colorTertiaryContainer) ?: return
 	val original = background
 	background = highlight
-	postDelayed(HIGHLIGHT_DURATION_MS) {
+	postDelayed({
 		if (background === highlight) {
 			background = original
 		}
-	}
+	}, HIGHLIGHT_DURATION_MS)
 }
 
 private const val HIGHLIGHT_DURATION_MS = 1500L
