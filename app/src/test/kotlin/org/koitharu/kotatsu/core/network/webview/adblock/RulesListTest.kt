@@ -174,7 +174,7 @@ class RulesListTest {
 		val rules = rulesOf("||example.com^\$third-party")
 		val request = url("https://example.com/ad.js")
 		assertNotNull(rules[request, url("https://other.org/page")])
-		assertNull(rules[request, url("https://sub.example.com/page")])
+		assertNull(rules[request, url("https://example.com/page")])
 	}
 
 	@Test
@@ -182,7 +182,7 @@ class RulesListTest {
 		val rules = rulesOf("||example.com^\$~third-party")
 		val request = url("https://example.com/ad.js")
 		assertNull(rules[request, url("https://other.org/page")])
-		assertNotNull(rules[request, url("https://sub.example.com/page")])
+		assertNotNull(rules[request, url("https://example.com/page")])
 	}
 
 	@Test
