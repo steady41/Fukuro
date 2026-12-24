@@ -32,6 +32,7 @@ jobs:
           fukuro_storePassword=$STORE_PASSWORD
           fukuro_keyAlias=$KEY_ALIAS
           fukuro_keyPassword=$KEY_PASSWORD
+          fukuro_storeType=${STORE_TYPE:-pkcs12}
           EOF
       - name: Build release APK
         run: ./gradlew assembleRelease --stacktrace
@@ -40,3 +41,4 @@ jobs:
         with:
           files: app/build/outputs/apk/release/*.apk
           generate_release_notes: true
+          prerelease: ${{ contains(github.ref_name, 'beta') || contains(github.ref_name, 'alpha') || contains(github.ref_name, 'rc') }}

@@ -34,7 +34,7 @@ android {
 		minSdk = 23
 		targetSdk = 36
 		versionCode = 2000
-		versionName = '1.0.0'
+		versionName = '1.0.0-beta1'
 		generatedDensities = []
 		testInstrumentationRunner 'org.koitharu.kotatsu.HiltTestRunner'
 		ksp {
@@ -59,6 +59,10 @@ android {
 				storePassword = fukuroLocalProperties.getProperty('fukuro_storePassword')
 				keyAlias = fukuroLocalProperties.getProperty('fukuro_keyAlias')
 				keyPassword = fukuroLocalProperties.getProperty('fukuro_keyPassword')
+				def storeTypeProp = fukuroLocalProperties.getProperty('fukuro_storeType')
+				if (storeTypeProp) {
+					storeType = storeTypeProp
+				}
 			}
 		}
 	}
